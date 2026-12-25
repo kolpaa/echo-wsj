@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew Echo WSJ short-lived IP certificate
+
+[Service]
+Type=oneshot
+ExecStart=/opt/echo-wsj/acme/bin/certbot renew --cert-name __IP__ --quiet --deploy-hook "nginx -t && systemctl reload nginx"

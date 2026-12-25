@@ -9,7 +9,7 @@ const { pathToFileURL } = require('node:url')
 
 const page = pathToFileURL(join(__dirname, '../site/public/client/index.html')).href
 const helper = join(app.isPackaged ? process.resourcesPath : join(__dirname, '../build'), 'echo-audio')
-const endpoint = 'https://echo-wsj.noisy-lemon-6158.chatgpt.site/api/signal'
+const endpoint = 'https://187.52.41.145:8443/api/signal'
 let win, pendingInvite, listening, selection, audio
 const available = new Map()
 const audioPids = new Set()

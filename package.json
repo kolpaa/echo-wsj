@@ -9,9 +9,10 @@
   "scripts": {
     "start": "npm run native && electron .",
     "native": "mkdir -p build && native/build.sh build/echo-audio",
-    "test": "native/test.sh && node --test tests/*.test.mjs",
+    "test": "native/test.sh && node --test tests/*.test.mjs && python3 -m unittest discover -s tests",
     "build": "npm run native && node scripts/build.mjs",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "check:mac": "node tests/stereo.mjs && node tests/mac.mjs && node tests/native-window.mjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

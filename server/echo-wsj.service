@@ -1,0 +1,25 @@
+[Unit]
+Description=Echo WSJ call invitations
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+EnvironmentFile=/etc/echo-wsj/server.env
+ExecStart=/usr/bin/python3 -I /opt/echo-wsj/signaling.py
+Restart=on-failure
+MemoryMax=128M
+TasksMax=64
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

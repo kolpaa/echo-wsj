@@ -1,0 +1,32 @@
+limit_req_zone $binary_remote_addr zone=echo_signals:1m rate=12r/s;
+limit_conn_zone $binary_remote_addr zone=echo_clients:1m;
+server {
+    listen 8443 ssl;
+    server_name __IP__;
+    ssl_certificate /etc/letsencrypt/live/__IP__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__IP__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    root /var/www/echo-wsj;
+    index index.html;
+    access_log off;
+    server_tokens off;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control no-cache;
+    location = /api/signal {
+        limit_req zone=echo_signals burst=30 nodelay;
+        limit_conn echo_clients 12;
+        limit_req_status 429;
+        client_max_body_size 64k;
+        client_body_buffer_size 68k;
+        add_header Access-Control-Allow-Origin "https://echo-wsj.noisy-lemon-6158.chatgpt.site" always;
+        add_header Access-Control-Allow-Methods "POST, OPTIONS" always;
+        add_header Access-Control-Allow-Headers "Content-Type" always;
+        add_header Access-Control-Max-Age 3600;
+        if ($request_method = OPTIONS) { return 204; }
+        proxy_pass http://127.0.0.1:18147;
+        proxy_read_timeout 10s;
+    }
+    location / { try_files $uri $uri/ =404; }
+}

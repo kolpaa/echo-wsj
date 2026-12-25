@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#151619">
+<meta name="description" content="Позвоните другу и смотрите видео вместе. Голос и звук фильма регулируются отдельно.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://187.52.41.145:8443; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'">
+<title>Echo WSJ</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<div class="drag"></div>
+<main id="lobby">
+  <div class="art"><div class="logo"><img src="./mark.svg" alt="">Echo WSJ</div></div>
+  <div class="entry">
+    <div class="top">
+      <a id="download" href="https://github.com/kolpaa/echo-wsj/releases/latest/download/Echo-WSJ-mac-arm64.zip" title="Apple Silicon, macOS 14 или новее"><i data-icon="download"></i>Скачать для Mac</a>
+      <button class="icon" data-settings aria-label="Настройки звука" title="Настройки звука"><i data-icon="sliders"></i></button>
+    </div>
+    <div class="form">
+      <h1 id="heading">Смотреть вместе</h1>
+      <p class="lead" id="lead">Создайте звонок и отправьте ссылку другу.</p>
+      <button class="action primary" id="start"><i data-icon="phone"></i><span>Создать звонок</span></button>
+      <div id="enter">
+        <div class="separator">или</div>
+        <form id="joinForm">
+          <div class="field"><i data-icon="link"></i><input id="url" aria-label="Ссылка на звонок" placeholder="Вставьте ссылку на звонок" autocomplete="off" spellcheck="false"></div>
+          <button class="action secondary" id="join" disabled>Присоединиться</button>
+        </form>
+      </div>
+      <a id="deepLink" class="action secondary" hidden>Открыть в Echo WSJ</a>
+      <button id="back" class="link" hidden>Вернуться на главную</button>
+    </div>
+    <div class="audioRow">
+      <button data-mic title="Выключить микрофон"><i data-icon="mic"></i><span>Микрофон</span></button>
+      <button data-settings><i data-icon="headphones"></i><span>Звук</span><i data-icon="down"></i></button>
+    </div>
+  </div>
+</main>
+<main id="room" hidden>
+  <header>
+    <div class="brand"><img src="./mark.svg" alt="">Echo WSJ</div>
+    <div id="connection"><i data-icon="bars"></i><span>Подключение</span></div>
+    <button class="icon" data-settings aria-label="Настройки" title="Настройки"><i data-icon="sliders"></i></button>
+  </header>
+  <div id="stage">
+    <div id="scene"></div>
+    <div id="waiting">
+      <div class="pulse"><i data-icon="wave"></i></div>
+      <h2 id="status">Создаём звонок…</h2>
+      <p id="hint"></p>
+      <div id="invitation" hidden>
+        <input id="address" readonly aria-label="Ссылка на звонок">
+        <button id="copy" class="action primary"><i data-icon="copy"></i><span>Скопировать</span></button>
+      </div>
+    </div>
+    <video id="screen" autoplay playsinline hidden></video>
+    <audio id="voice" autoplay></audio>
+    <button id="listen" class="action primary" hidden>Включить звук</button>
+    <div id="badge" hidden></div>
+    <button id="expand" class="icon" aria-label="На весь экран" title="На весь экран (F)" hidden><i data-icon="expand"></i></button>
+  </div>
+  <footer>
+    <button class="tool" data-mic><i data-icon="mic"></i><span>Микрофон</span></button>
+    <button class="tool" id="mix" data-settings><i data-icon="volume"></i><span>Звук</span></button>
+    <button class="tool" id="share" disabled><i data-icon="screen"></i><span>Показать экран</span></button>
+    <button class="tool" id="hangup" title="Завершить звонок"><i data-icon="hang"></i><span>Выйти</span></button>
+  </footer>
+</main>
+<dialog id="settings">
+  <div class="modalTitle"><h2>Звук и видео</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="modalBody">
+    <label>Микрофон<select id="input"></select></label>
+    <div class="meter" id="meter" hidden><div></div></div>
+    <button class="link" id="testMic">Проверить микрофон</button>
+    <button class="link" id="micPrivacy" hidden>Открыть доступ в настройках macOS</button>
+    <label>Вывод звука<select id="output"></select></label>
+    <p id="outputNote" class="small" hidden></p>
+    <div class="levels">
+      <label>Голос друга<input id="gainVoice" type="range" min="0" max="100" value="100"><output>100%</output></label>
+      <label>Звук видео<input id="gainMovie" type="range" min="0" max="100" value="85"><output>85%</output></label>
+    </div>
+    <label>Качество демонстрации<select id="quality">
+      <option value="auto">Авто · до 1080p, 60 кадров/с</option>
+      <option value="1080">До 1080p, 30 кадров/с</option>
+      <option value="720">До 720p, 30 кадров/с</option>
+    </select></label>
+    <p id="stats" class="small" hidden></p>
+    <p class="small">Для просмотра через колонки включено эхоподавление. С наушниками меньше риск, что микрофон подхватит звук фильма.</p>
+    <button class="action primary" data-close>Готово</button>
+  </div>
+</dialog>
+<dialog id="picker">
+  <div class="modalTitle"><h2>Демонстрация экрана</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="modalBody">
+    <div class="refreshRow">
+      <p class="small">Если окна нет в списке, откройте его поверх остальных.</p>
+      <button class="link" id="refresh">Обновить</button>
+    </div>
+    <div id="sources"></div>
+    <button class="link" id="screenPrivacy" hidden>Разрешить запись экрана в macOS</button>
+    <label id="appAudio">Передавать звук<select id="sourceAudio"></select></label>
+    <p class="small" id="audioHelp"></p>
+    <button class="action primary" id="publish" disabled>Начать показ</button>
+  </div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

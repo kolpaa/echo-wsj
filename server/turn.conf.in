@@ -1,0 +1,25 @@
+listening-port=3478
+listening-ip=__IP__
+relay-ip=__IP__
+min-port=49160
+max-port=49260
+realm=echo-wsj
+fingerprint
+use-auth-secret
+no-tls
+no-dtls
+no-cli
+no-tcp-relay
+no-multicast-peers
+no-software-attribute
+no-dynamic-ip-list
+user-quota=6
+total-quota=32
+max-bps=2400000
+bps-capacity=8000000
+# Only relay to the second allocation on this same box. No arbitrary destinations.
+denied-peer-ip=0.0.0.0-255.255.255.255
+allowed-peer-ip=__IP__
+denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+log-file=stdout
+simple-log

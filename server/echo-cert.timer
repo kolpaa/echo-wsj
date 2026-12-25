@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the Echo WSJ IP certificate twice daily
+
+[Timer]
+OnCalendar=*-*-* 02,14:00:00
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
