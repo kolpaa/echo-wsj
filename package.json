@@ -1,0 +1,21 @@
+{
+  "name": "echo-wsj",
+  "description": "Звонки и совместный просмотр видео вдвоём",
+  "version": "0.1.0",
+  "private": true,
+  "author": "kolpaa",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "npm run native && electron .",
+    "native": "mkdir -p build && native/build.sh build/echo-audio",
+    "test": "native/test.sh && node --test tests/*.test.mjs",
+    "build": "npm run native && node scripts/build.mjs",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
+    "playwright-core": "1.66.1"
+  }
+}
