@@ -1,7 +1,7 @@
 {
   "name": "echo-wsj",
   "description": "Echo WSJ — групповые видеозвонки и совместный просмотр",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "author": "kolpaa",
   "type": "module",
@@ -13,6 +13,7 @@
     "build": "npm run web && npm run native && node scripts/build.mjs",
     "e2e": "node tests/e2e.mjs",
     "check:mac": "node tests/stereo.mjs && node tests/mac.mjs && node tests/native-window.mjs",
+    "check:download": "node tests/download.mjs",
     "web": "node scripts/web.mjs"
   },
   "devDependencies": {

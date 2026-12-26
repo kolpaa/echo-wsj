@@ -5,51 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1464df">
-<meta name="description" content="Echo WSJ — звонки, чат и совместный просмотр для компании до 12 человек.">
+<meta name="description" content="Эхо ВСЖ — звонки, чат и совместный просмотр для компании до 12 человек.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://187.52.41.145:8443 wss://187.52.41.145:8443; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'">
-<title>Echo WSJ</title>
+<title>Эхо ВСЖ</title>
 <link rel="icon" href="./mark.png" type="image/png">
+<link rel="preload" href="./cast-blink.webp" as="image" media="(prefers-reduced-motion: no-preference)">
+<link rel="preload" href="./cast-talk.webp" as="image" media="(prefers-reduced-motion: no-preference)">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./arcade.css">
 <script type="module" src="./echo.js"></script>
 </head>
 <body>
 <div class="drag"></div>
 <main id="lobby">
+  <div class="landscape">
+    <button id="orb" class="skyFace" aria-label="Растормошить небесное светило" title="Эй, ты там!"></button>
+    <b id="skyQuack" class="gag quack" aria-hidden="true"></b>
+    <button id="bird" class="courier" aria-label="Поторопить голубя" title="Где моя почта?"></button>
+    <div class="stackSmoke"><b></b><b></b><b></b><b></b></div>
+    <div class="beacon"></div>
+  </div>
   <nav class="top">
     <a class="key" id="download" href="https://github.com/kolpaa/echo-wsj/releases/latest/download/Echo-WSJ-mac-arm64.zip" title="Apple Silicon, macOS 14+"><i data-icon="download"></i>Скачать для Mac</a>
+    <button class="key square" id="effectsToggle" aria-label="Звуки интерфейса"><i></i></button>
     <button class="key square" data-theme title="Сменить тему" aria-label="Сменить тему"><i data-icon="moon"></i></button>
     <button class="key square" data-settings title="Настройки" aria-label="Настройки"><i data-icon="settings"></i></button>
   </nav>
   <div class="terminal">
-    <h1 class="logo" aria-label="Echo WSJ">
-      <svg viewBox="0 0 530 136" role="img" aria-label="Echo WSJ">
-        <defs>
-          <linearGradient id="sunny" x2="0" y2="1"><stop stop-color="#fffdd5"/><stop offset=".18" stop-color="#fff770"/><stop offset=".5" stop-color="#ffdc00"/><stop offset=".51" stop-color="#ffae00"/><stop offset=".9" stop-color="#ffdb12"/><stop offset="1" stop-color="#fff583"/></linearGradient>
-          <linearGradient id="ice" x2="0" y2="1"><stop stop-color="white"/><stop offset=".4" stop-color="#dcffff"/><stop offset=".51" stop-color="#a8e8ff"/><stop offset=".52" stop-color="#4aacfa"/><stop offset=".85" stop-color="#84ebff"/><stop offset="1" stop-color="white"/></linearGradient>
-          <text style="font:94px Russo,sans-serif;letter-spacing:-.04em" id="word" x="0" y="98" textLength="455" lengthAdjust="spacingAndGlyphs">Echo WSJ</text>
-          <path id="spark" d="M0 -22Q2 -2 17 0Q2 2 0 22Q-2 2 -17 0Q-2 -2 0 -22Z"/>
-        </defs>
-        <g transform="translate(52 0) skewX(-11)" stroke-linejoin="round" stroke-linecap="round">
-          <use href="#word" stroke="#13134d" stroke-width="16" y="11"/>
-          <use href="#word" stroke="#3235ad" stroke-width="10" y="9"/>
-          <use href="#word" stroke="#151454" stroke-width="14" y="3"/>
-          <use href="#word" stroke="#f6feff" stroke-width="6"/>
-          <use href="#word" stroke="#131355" stroke-width="3"/>
-          <text x="0" y="98" textLength="455" lengthAdjust="spacingAndGlyphs" paint-order="stroke"><tspan fill="url(#sunny)">Echo</tspan><tspan fill="url(#ice)"> WSJ</tspan></text>
-        </g>
-        <g fill="#fff" stroke="#191d6e" stroke-width="2"><use href="#spark" transform="translate(34 43) scale(.92)"/><use href="#spark" transform="translate(19 74) scale(.46)"/><use href="#spark" transform="translate(501 85)"/></g>
-      </svg>
+    <div class="cord" aria-hidden="true"></div>
+    <div id="hen" aria-hidden="true"><div></div><b class="gag quack"></b></div>
+    <h1 class="logo">
+      <img src="./handset.webp" alt="" width="700" height="200">
+      <button id="squeeze" title="Кто там?" aria-label="Эхо ВСЖ. Поднять трубку для сюрприза"></button>
     </h1>
     <section class="console metal">
-      <div class="wire left"></div><div class="wire right"></div>
-      <div class="rail"><b class="screw"></b><span></span><div class="vent"></div><span></span><b class="screw"></b></div>
+      <div class="wiring" aria-hidden="true"><div class="left"></div><div class="right"></div></div>
+      <div class="capacity"><img src="./ink-capacity.png" alt="До 12 человек"></div>
+      <div class="antenna" aria-hidden="true"><b></b></div>
+      <div class="rail">
+        <b class="screw"></b><span></span><button class="vent" id="knock" title="Там кто-то есть?" aria-label="Постучать по решётке"></button>
+        <div id="worm" class="gag" aria-hidden="true"></div><span></span><b class="screw"></b>
+      </div>
       <div class="faceplate">
         <div class="preview">
-          <div class="monitor" id="preview">
-            <div class="avatar" id="myFace"></div>
+          <div class="monitor" id="preview" role="group" aria-label="Выбор аватара">
+            <div id="myFace" class="avatar" role="status"></div>
+            <div class="sparks" aria-hidden="true"><b></b><i></i><i></i><i></i></div>
+            <button id="poke" title="Тык!" aria-label="Потыкать аватар"></button>
+            <b id="pow" class="gag" aria-hidden="true"></b><b id="fish" class="gag" aria-hidden="true"></b>
             <video muted playsinline id="selfCam" hidden></video>
-            <button class="arrow" id="prev" aria-label="Предыдущий аватар"><i data-icon="prev"></i></button>
-            <button class="arrow" id="next" aria-label="Следующий аватар"><i data-icon="next"></i></button>
+            <div id="shutter" aria-hidden="true"></div>
+            <button type="button" class="arrow" id="prev" aria-label="Предыдущий аватар">
+              <span class="avatar"></span><img src="./ink-prev.png" alt="">
+            </button>
+            <button type="button" class="arrow" id="next" aria-label="Следующий аватар">
+              <span class="avatar"></span><img src="./ink-next.png" alt="">
+            </button>
+            <div class="lights" aria-hidden="true"></div>
           </div>
           <div class="switches">
             <button class="key" data-mic><i data-icon="mic"></i><span>Микрофон</span><em></em></button>
@@ -57,25 +69,32 @@
           </div>
         </div>
         <form class="actions" id="entry">
-          <label for="name">Ваше имя</label>
-          <input id="name" maxlength="32" placeholder="Гость" autocomplete="nickname" spellcheck="false">
+          <div class="note"><b class="gag" id="splat" aria-hidden="true"></b>
+            <label for="name"><img src="./ink-name.png" alt="Ваше имя"></label>
+            <div class="nameField"><input id="name" maxlength="32" placeholder="Гость" autocomplete="nickname" spellcheck="false"></div>
+          </div>
           <button type="submit" class="key green" id="start"><i data-icon="phone"></i><span>Создать звонок</span></button>
-          <button type="button" class="key blue" id="join"><i data-icon="link"></i>Войти по ссылке</button>
+          <button type="button" class="key blue" id="join"><i data-icon="link"></i><span>Войти по ссылке</span></button>
           <a id="deepLink" class="key blue" hidden>Открыть в приложении</a>
           <button id="back" class="plain" type="button" hidden>Отменить вход</button>
         </form>
       </div>
-      <div class="rail lower"><b class="screw"></b><span></span><div class="plaque"><i data-icon="group"></i>До 12 участников</div><span></span><b class="screw"></b></div>
+      <div class="rail lower" aria-hidden="true"><b class="screw"></b><div class="vents"></div><div class="lampStrip"><i></i><i></i><i></i></div><div class="vents"></div><b class="screw"></b></div>
     </section>
   </div>
 </main>
 <main id="room" hidden>
   <header class="metal">
-    <strong class="miniLogo">Echo WSJ</strong>
-    <button id="connection" title="Статистика связи"><i data-icon="bars"></i><span>Подключение</span></button>
-    <time id="time">00:00</time>
+    <div class="miniLogo"><img src="./ink-title.png" alt="Эхо ВСЖ"></div>
+    <div class="readout">
+      <button id="connection" title="Статистика связи"><i data-icon="bars"></i><span>Подключение</span></button>
+      <time id="time">00:00</time>
+    </div>
     <div class="spacer"></div>
-    <button class="key" id="copy"><i data-icon="link"></i><span>Пригласить</span></button>
+    <button class="key" id="arcade" data-panel="arcade" aria-controls="cabinet" aria-expanded="false" aria-label="Играть в Хламопад" title="Хламопад и рекорды звонка (G)" disabled>
+      <img src="./ink-pad.png" width="32" height="22" alt=""><span>Играть</span>
+    </button>
+    <button class="key blue" id="copy" aria-label="Пригласить"><i data-icon="link"></i><span>Пригласить</span></button>
     <button class="key square" data-theme aria-label="Сменить тему" title="Сменить тему"><i data-icon="moon"></i></button>
     <button class="key square" data-settings aria-label="Настройки" title="Настройки"><i data-icon="settings"></i></button>
   </header>
@@ -92,12 +111,66 @@
       </div>
       <div id="tiles"></div>
       <div id="waiting">
-        <h2>Звонок создан</h2><p>Отправьте друзьям ссылку на вход</p>
+        <div class="stamp" aria-hidden="true">Скопировано!</div><h2>Звонок создан</h2><p>Отправьте друзьям ссылку на вход</p>
         <div class="inviteBox"><input id="address" readonly aria-label="Ссылка на звонок"><button class="key green" id="copyLink"><i data-icon="copy"></i>Скопировать</button></div>
       </div>
       <div id="reactions" aria-live="polite"></div>
       <button id="listen" class="key green" hidden>Включить звук</button>
     </section>
+    <aside id="cabinet" aria-label="Хламопад" hidden>
+      <div hidden>
+        <img id="shaft" src="./salvage.jpg" alt="">
+        <img id="scrap" src="./scrap.webp" alt="">
+        <img id="levers" src="./ink-levers.png" alt="">
+      </div>
+      <div class="marquee">
+        <picture class="pressTitle">
+          <source media="(max-width:760px)" srcset="./ink-junk.png">
+          <img src="./press-title.webp" alt="Хламопад">
+        </picture>
+        <button id="gameMute" class="close" aria-label="Звуки игры"><i></i></button>
+        <button id="gamePause" class="close" title="Пауза (P)" aria-label="Пауза"><i data-icon="pause"></i></button>
+        <button id="gameClose" class="close" title="Свернуть игру (Esc)" aria-label="Свернуть игру"><i data-icon="x"></i></button>
+      </div>
+      <div id="gameDeck">
+        <div class="playArea">
+          <canvas id="chute" width="288" height="544" aria-label="Поле игры. Стрелки влево и вправо двигают фигуру. Вниз ускоряет падение. Вверх, Z и X поворачивают. P ставит на паузу."></canvas>
+          <div id="gameCurtain">
+            <button type="button" class="foreman" id="boss" aria-label="Погладить начальника смены" title="Начальник смены"><span></span></button>
+            <strong id="gameStatus" role="status"></strong>
+            <span id="gameHint">Заполняй ряды без дыр!</span>
+            <button id="gameStart">Пуск!</button>
+            <div id="gameKeys">
+              <span><b>← →</b> сдвиг · <b>↓</b> быстрее</span>
+              <span><b>Z / X</b> поворот · <b>P</b> пауза</span>
+            </div>
+          </div>
+        </div>
+        <div class="gameGauges">
+          <div class="intake">
+            <div class="nextPiece"><span>На очереди</span><canvas id="upNext" width="144" height="80" aria-label="Следующая фигура"></canvas></div>
+            <button id="dustbin" title="Кто тут главный?" aria-label="Разбудить бак"></button>
+            <div class="crunch" aria-hidden="true"><div class="foreman"><span></span></div></div>
+          </div>
+          <div class="gameDisplay">
+            <div>Очки <b id="gameScore">0</b></div>
+            <div>Ряды <b id="gameLines">0</b></div>
+            <div>Уровень <b id="gameLevel">1</b></div>
+          </div>
+          <div class="receipt">
+            <h3><img src="./ink-cup.png" alt="">Рекорды звонка</h3>
+            <ol id="standings" aria-label="Рекорды участников" tabindex="0"></ol>
+          </div>
+        </div>
+      </div>
+      <div id="gameButtons" role="group" aria-label="Управление игрой">
+        <button data-move="left" title="Влево (←)" aria-label="Влево">←</button>
+        <button data-move="down" title="Быстрее (↓)" aria-label="Ускорить падение">↓</button>
+        <button data-move="right" title="Вправо (→)" aria-label="Вправо">→</button>
+        <button data-move="ccw" title="Повернуть влево (Z)" aria-label="Повернуть против часовой стрелки">↶<span>Z</span></button>
+        <button data-move="cw" title="Повернуть вправо (X или ↑)" aria-label="Повернуть по часовой стрелке">↷<span>X</span></button>
+      </div>
+    </aside>
     <aside id="panel" class="metal" hidden>
       <div class="title"><h2 id="panelTitle"></h2><button class="close" id="hidePanel" aria-label="Закрыть панель"><i data-icon="x"></i></button></div>
       <section id="chatPane" hidden>
@@ -141,7 +214,7 @@
   </form>
 </dialog>
 <dialog id="settings" class="metal">
-  <div class="title"><h2>Настройки</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="title"><h2><i data-icon="settings"></i>Настройки</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
   <div class="tabs">
     <button class="key" data-tab="audio">Звук</button><button class="key" data-tab="visual">Видео</button><button class="key" data-tab="general">Общие</button>
   </div>
@@ -152,6 +225,10 @@
     <button class="plain" id="micPrivacy" hidden>Открыть доступ в macOS</button>
     <label>Вывод звука<select id="output"></select></label>
     <p id="outputNote" class="small" hidden></p>
+    <div class="level effectsLevel">
+      <label for="effectsLevel">Звуки интерфейса</label><output id="effectsValue" for="effectsLevel"></output>
+      <input id="effectsLevel" type="range" min="0" max="100">
+    </div>
     <label><input type="checkbox" id="noise">Шумоподавление</label>
     <label><input type="checkbox" id="autoGain">Автоматическая громкость микрофона</label>
     <label><input type="checkbox" id="ptt">Говорить при нажатии пробела</label>
@@ -169,14 +246,14 @@
   <div class="stack" id="generalTab" hidden>
     <label>Тема<select id="theme"><option value="day">Светлая</option><option value="night">Тёмная</option><option value="system">Системная</option></select></label>
     <label><input type="checkbox" id="mirror">Отразить своё видео</label>
-    <label><input type="checkbox" id="motion">Анимация аватаров</label>
+    <label><input type="checkbox" id="motion">Анимации интерфейса</label>
     <h3>Горячие клавиши</h3>
-    <p class="shortcuts"><kbd>M</kbd>Микрофон<kbd>V</kbd>Камера<kbd>S</kbd>Демонстрация<kbd>T</kbd>Чат<kbd>F</kbd>Весь экран<kbd>D</kbd>Звук</p>
+    <p class="shortcuts"><kbd>M</kbd>Микрофон<kbd>V</kbd>Камера<kbd>S</kbd>Демонстрация<kbd>T</kbd>Чат<kbd>F</kbd>Весь экран<kbd>D</kbd>Звук<kbd>G</kbd>Хламопад<kbd>P</kbd>Пауза в игре</p>
   </div>
   <button class="key green done" data-close>Готово</button>
 </dialog>
 <dialog id="picker" class="metal">
-  <div class="title"><h2>Демонстрация экрана</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="title"><h2><i data-icon="screen"></i>Демонстрация экрана</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
   <div class="stack">
     <div id="refreshRow"><p class="small">Не видно окна? Разверните его и обновите список.</p><button class="plain" id="refresh">Обновить</button></div>
     <div id="sources"></div>

@@ -1,6 +1,20 @@
 import { $, all, prefs, save, notify, avatar, element, mac, showMedia, ask } from './ui.js'
 import {icon} from './icons.js'
+import {play,quietEffects,stopEffects} from './sounds.js'
+import {Arcade} from './arcade.js'
 
+// Keep the emoji on the wire so clients with older artwork can still react.
+const reactions=['👍','❤️','😂','🔥','👏','😮']
+const reactionNames=['Класс','Любовь','Смешно','Огонь','Аплодисменты','Ого']
+function sticker(emoji){
+  const n=reactions.indexOf(emoji)
+  const sprite=element('b','sticker',emoji)
+  sprite.dataset.gesture=['nod','beat','laugh','flame','clap','gasp'][n]
+  sprite.style.backgroundPosition=n*20+'% 0'
+  sprite.setAttribute('role','img')
+  sprite.setAttribute('aria-label',reactionNames[n])
+  return sprite
+}
 function face(person) {
   const view=element('div','avatar')
   avatar(view,person.avatar)
@@ -87,6 +101,7 @@ export class Stage {
     this.deaf=false
     this.unread=0
     this.alive=true
+    this.arcade=new Arcade(this)
     this.bind()
     this.volume()
     this.lock()
@@ -125,16 +140,16 @@ export class Stage {
     $('expand').onclick=$('screen').ondblclick=()=>this.fullscreen()
     $('react').onclick=()=>$('stickers').hidden=!$('stickers').hidden
     $('stickers').replaceChildren()
-    const reactions=['👍','❤️','😂','🔥','👏','😮']
     for (const emoji of reactions) {
-      const b=element('button',null,emoji)
+      const b=element('button')
+      b.append(sticker(emoji))
+      b.title=reactionNames[reactions.indexOf(emoji)]
       b.onclick=()=>{
         $('stickers').hidden=true
         this.post({type:'reaction',emoji})
       }
       $('stickers').append(b)
     }
-    this.reactions=reactions
     $('chatForm').onsubmit=async e=>{
       e.preventDefault()
       const text=$('message').value.trim()
@@ -171,6 +186,8 @@ export class Stage {
   }
 
   volume() {
+    quietEffects(this.deaf || !!this.sharing)
+    this.arcade.audioButton()
     const {gainVoice,gainMovie}=prefs
     for (const item of this.items.values()) {
       if (item.gain===undefined) continue
@@ -197,8 +214,11 @@ export class Stage {
     label.title=person.name+' — '+role
     identity.append(label)
     if (person.host) identity.append(symbol('crown'))
+    const record=element('span','record')
+    record.hidden=true
+    record.title='Хламопад · рекорд в этом звонке'
     const status=symbol('off')
-    row.append(face(person),identity,status)
+    row.append(face(person),identity,record,status)
     if (!person.local && this.group.host) {
       row.append(button('x','Исключить из звонка',()=>{
         ask('Исключить участника «'+person.name+'»?','Исключить',async()=>{
@@ -210,7 +230,7 @@ export class Stage {
       }))
     }
     $('participants').append(row)
-    return {row,status}
+    return {row,status,record}
   }
 
   lock() {
@@ -277,6 +297,7 @@ export class Stage {
     }
     grid.setProperty('--side',Math.max(n-1,1))
     $('count').textContent=n
+    this.arcade.update(people)
     const alone=n===1&&!this.sharing
     $('waiting').hidden=!alone
     $('stage').classList.toggle('solo',alone)
@@ -326,9 +347,11 @@ export class Stage {
   message(msg,id) {
     const person=this.people.find(p=>p.id===id)
     if (!person) return
-    if (msg.type==='reaction' && this.reactions.includes(msg.emoji)) {
-      const bubble=element('div',null,person.name)
-      bubble.prepend(element('b',null,msg.emoji))
+    if (msg.type==='junkBest'||msg.type==='junkAsk') return this.arcade.records.receive(msg,id)
+    if (msg.type==='reaction' && reactions.includes(msg.emoji)) {
+      if (person.local) play(['drop','ding','squeak','rattle','flap','spring'][reactions.indexOf(msg.emoji)],1,.58)
+      const bubble=element('div')
+      bubble.append(sticker(msg.emoji),element('span',null,person.name))
       const queue=$('reactions')
       if (queue.children.length>=4) queue.firstElementChild.remove()
       queue.append(bubble)
@@ -354,7 +377,8 @@ export class Stage {
   tab(name) {
     if (name && this.cinema) this.fullscreen(false)
     this.panel=name
-    $('panel').hidden=!name
+    this.arcade.show(name==='arcade')
+    $('panel').hidden=!name||name==='arcade'
     $('panelTitle').textContent=({chat:'Чат',people:'Участники',mix:'Микшер'})[name]||''
     for (const id of ['chat','people','mix']) {
       $(id+'Pane').hidden=name!==id
@@ -390,6 +414,9 @@ export class Stage {
     if (this.cinema) this.fullscreen(false)
     clearTimeout(this.idle)
     this.update([])
+    this.arcade.destroy()
+    stopEffects()
+    quietEffects(false)
     $('unread').hidden=$('listen').hidden=$('stickers').hidden=true
     $('message').value=''
     $('emptyChat').hidden=false

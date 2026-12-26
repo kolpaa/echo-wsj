@@ -4,7 +4,7 @@ export const all = (selector,fn)=>document.querySelectorAll(selector).forEach(fn
 export const mac = window.echoWSJ
 if (mac) document.body.classList.add('mac')
 const defaults = {theme:'day',name:'',avatar:0,input:'',output:'',camera:'',noise:true,autoGain:true,
-  mirror:true,ptt:false,motion:true,quality:'auto',gainVoice:100,gainMovie:85}
+  mirror:true,ptt:false,motion:true,fxMuted:false,fxLevel:40,gameMuted:false,quality:'auto',gainVoice:100,gainMovie:85}
 export const prefs = {}
 for (const [k,v] of Object.entries(defaults)) {
   const saved = localStorage.getItem('echo.'+k)

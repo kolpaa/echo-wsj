@@ -1,8 +1,8 @@
 import {chromium} from 'playwright-core'
 import {readFileSync, mkdirSync, copyFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-const source=readFileSync('desktop/icon.svg','utf8').replace('../site/public/client/faces.webp',
-  'data:image/webp;base64,'+readFileSync('site/public/client/faces.webp').toString('base64'))
+const source=readFileSync('desktop/icon.svg','utf8').replace('../site/public/client/cast.webp',
+  'data:image/webp;base64,'+readFileSync('site/public/client/cast.webp').toString('base64'))
 const path='build/Echo.iconset'
 mkdirSync(path,{recursive:true})
 const chrome=await chromium.launch({channel:'chrome'})

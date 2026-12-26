@@ -4,18 +4,85 @@ import {Group, invite, parseInvite} from './group.js'
 import {Stage,output} from './stage.js'
 import {Conference} from './conference.js'
 import {microphone, camera, meter, capture, applyQuality} from './media.js'
+import {play, stopEffects} from './sounds.js'
+import {cameraClick,microphoneClick,resetPoke,clearProps} from './mischief.js'
 
 const devices=navigator.mediaDevices
 const qualities = [['auto','Авто · до 1080p / 60'],['1080','1080p / 30'],['720fast','720p / 60'],['720','720p / 30'],['540','540p / 24']]
 let session, invited, cam, mic, trialCam, trialMic, stopMeter, muted=false, holding=false, micBusy=false, camBusy=false
 const quiet = ()=>muted || (prefs.ptt && !holding)
+const faces=['Смайлик в наушниках','Пришелец','Кот','Смайлик в очках','Кубик','Робот','Звезда','Чертёнок']
+const lights=document.querySelector('#preview .lights')
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const sparks=document.querySelector('#preview .sparks')
+// Move on twos and threes, like a small sprite sheet. Each face has its own entrance.
+const entrances=[
+  ['Алло!',  'scale(.5)', 'scale(1.13) rotate(9deg)'],
+  ['Зззип!', 'translateY(-80%) scaleX(.3)', 'translateY(12%) scaleY(.85)'],
+  ['Мрр!',   'translateY(100%) rotate(-24deg)', 'translateY(-6%) rotate(9deg)'],
+  ['Йо!',    'translateX(65%) rotate(34deg)', 'translateX(-7%) rotate(-10deg)'],
+  ['Бум!',   'rotate(-90deg) scale(.5)', 'rotate(11deg) scale(1.11)'],
+  ['Бип!',   'scaleY(.08)', 'scaleY(1.08)'],
+  ['Дзынь!', 'rotate(165deg) scale(.15)', 'rotate(-16deg) scale(1.07)'],
+  ['Хе-хе!', 'translateY(64%) scale(1.3,.5)', 'translateY(-11%) scale(.9,1.1)']
+]
+function greet(index){
+  if (cam) return
+  resetPoke()
+  play(['cuckoo','bubbles','meow','duck','bonk','robot','ding','fart'][index])
+  if (!prefs.motion || reducedMotion.matches) return
+  const [sound,from,over]=entrances[index]
+  const face=$('myFace')
+  const callout=sparks.querySelector('b')
+  // The speech sheet follows the same 4 by 2 ordering as the face sheet.
+  avatar(callout,index)
+  callout.textContent=sound
+  for (const el of [face,...sparks.children]) {
+    for (const a of el.getAnimations()) if (!a.animationName) a.cancel()
+  }
+  face.animate([
+    {transform:from,backgroundImage:'url(./cast-talk.webp)'},
+    {transform:over,offset:.55,backgroundImage:'url(./cast-talk.webp)'},
+    {transform:'none',backgroundImage:'url(./cast.webp)'}
+  ],{duration:420,easing:'steps(8)'})
+  callout.animate([
+    {transform:'rotate(12deg) scale(.3)',opacity:0},
+    {transform:'rotate(-10deg) scale(1.15)',opacity:1,offset:.16},
+    {transform:'rotate(-6deg)',opacity:1,offset:.83},
+    {transform:'translateY(-12px) rotate(6deg)',opacity:0}
+  ],{delay:135,duration:900,easing:'steps(14)'})
+  for (const [i,el] of [...sparks.querySelectorAll('i')].entries()) {
+    const end=['translate(-92px,-51px)','translate(-80px,36px)','translate(94px,30px)'][i]
+    el.animate([{transform:'scale(.4)',opacity:1},{transform:end+' rotate(120deg)',opacity:0}],
+      {delay:80+i*40,duration:510,easing:'steps(8)'})
+  }
+}
+for (let i=0;i<faces.length;i++) lights.append(document.createElement('b'))
 function profile(delta=0) {
-  save('avatar',(prefs.avatar+delta+8)%8)
-  avatar($('myFace'),prefs.avatar)
+  const current=faces[prefs.avatar] ? prefs.avatar : 0
+  const index=(current+delta+faces.length)%faces.length
+  save('avatar',index)
+  avatar($('myFace'),index)
+  $('myFace').textContent=faces[index]+', '+(index+1)+' из '+faces.length
+  if (delta) greet(index)
+  for (const [id,offset] of [['prev',-1],['next',1]]) {
+    const neighbor=(index+offset+faces.length)%faces.length
+    avatar($(id).querySelector('.avatar'),neighbor)
+    $(id).title=faces[neighbor]
+  }
+  lights.querySelector('.selected')?.classList.remove('selected')
+  lights.children[index].classList.add('selected')
 }
 profile()
 $('prev').onclick=()=>profile(-1)
 $('next').onclick=()=>profile(1)
+$('preview').onkeydown=e=>{
+  if (e.altKey||e.ctrlKey||e.metaKey||e.shiftKey) return
+  if (e.key==='ArrowLeft'||e.key==='ArrowRight') {
+    e.preventDefault()
+    profile(e.key==='ArrowLeft'?-1:1)
+  }
+}
 $('name').value=prefs.name
 function displayButtons() {
   all('[data-mic]',b=>{
@@ -35,6 +102,7 @@ function displayButtons() {
     b.disabled=camBusy
   })
   for (const id of ['myFace','prev','next']) $(id).hidden=!!cam
+  lights.hidden=!!cam
   $('selfCam').hidden=!cam
   showMedia($('selfCam'),session?null:cam)
 }
@@ -67,7 +135,11 @@ $('join').onclick=()=>{ $('url').value=''; $('joinDialog').showModal() }
 $('joinForm').onsubmit=e=>{
   e.preventDefault()
   const key=parseInvite($('url').value)
-  if (!key) return notify('Вставьте полную ссылку из Echo WSJ.')
+  if (!key) {
+    play('bonk',.55,.65)
+    if (prefs.motion && !reducedMotion.matches) $('url').animate({translate:['0','-7px','6px','-3px','0']},270)
+    return notify('Вставьте полную ссылку из «Эхо ВСЖ».')
+  }
   $('joinDialog').close()
   start(key)
 }
@@ -77,6 +149,18 @@ $('copy').onclick=$('copyLink').onclick=async()=>{
   catch {
     $('address').select()
     if (!document.execCommand('copy')) return notify('Скопируйте ссылку с помощью ⌘C.')
+  }
+  play('bonk',.8,.65)
+  if (!$('waiting').hidden && prefs.motion && !reducedMotion.matches) {
+    const stamp=document.querySelector('#waiting .stamp')
+    for (const animation of stamp.getAnimations()) animation.cancel()
+    stamp.animate([
+      {opacity:0,transform:'rotate(-12deg) scale(2)'},
+      {opacity:1,transform:'rotate(-8deg) scale(.92)',offset:.08},
+      {opacity:1,transform:'rotate(-8deg)',offset:.13},
+      {opacity:1,transform:'rotate(-8deg)',offset:.85},
+      {opacity:0,transform:'rotate(-8deg)'}
+    ],{duration:1750,easing:'steps(28)'})
   }
   notify('Ссылка скопирована. Отправьте её друзьям.')
 }
@@ -133,6 +217,7 @@ function settings(tab='audio') {
     const active=b.dataset.tab===tab
     $(b.dataset.tab+'Tab').hidden=!active
     b.classList.toggle('pushed',active)
+    b.setAttribute('aria-pressed',String(active))
   })
   stopTests()
   listDevices()
@@ -250,11 +335,13 @@ function toggleMic() {
     notify('Для разговора удерживайте пробел. Изменить режим можно в настройках звука.')
     return
   } else muted=!muted
+  microphoneClick(muted)
   syncMic()
 }
 async function toggleCamera() {
   if (camBusy) return
   camBusy=true
+  const wasOn=!!cam
   displayButtons()
   try {
     if (cam) {
@@ -263,6 +350,10 @@ async function toggleCamera() {
       cam=null
       await session?.conf.setTrack('camera',null)
     } else await setSource(true)
+    if (!!cam!==wasOn) {
+      resetPoke()
+      cameraClick(!!cam)
+    }
   } catch {permission('camera')}
   finally {camBusy=false;displayButtons()}
 }
@@ -338,7 +429,7 @@ async function publish(id,pid) {
 }
 function sourceHint() {
   $('audioHelp').textContent=$('sourceAudio').value ?
-    'Будут слышны все окна и вкладки выбранного приложения. Голоса из Echo WSJ исключены.' :
+    'Будут слышны все окна и вкладки выбранного приложения. Голоса участников звонка исключены.' :
     'Для звука выберите плеер или браузер. Без выбора передаётся только изображение.'
   if ($('sourceAudio').length===1) $('audioHelp').textContent='Нет источников звука. Проверьте доступ к записи экрана и звука в macOS, затем обновите список.'
 }
@@ -388,7 +479,7 @@ async function picker() {
     }
     sourceHint()
   } catch {
-    loading.textContent='Разрешите Echo WSJ запись экрана и звука в настройках macOS и перезапустите приложение.'
+    loading.textContent='Разрешите приложению запись экрана и звука в настройках macOS и перезапустите его.'
     $('screenPrivacy').hidden=false
   } finally { $('refresh').disabled=false }
 }
@@ -403,6 +494,7 @@ function connection(state,quality) {
   node.lastElementChild.textContent=active
     ? (['poor','lost'].includes(quality)?'Слабая связь':'На связи')
     : state==='reconnecting'?'Восстанавливаем связь…':'Подключение…'
+  node.title=node.lastElementChild.textContent+' · Статистика связи'
 }
 function stats({rtt,width,height,fps,bitrate,loss}) {
   if (!session?.stage.sharing) return
@@ -437,6 +529,7 @@ async function start(key) {
   if (session || camBusy) return
   sequence.camera++
   if (!window.RTCPeerConnection || !crypto.subtle) return notify('Для звонка нужен современный браузер с WebRTC и HTTPS.')
+  play('cuckoo',.86,.8)
   const name=$('name').value.trim()
   save('name',name)
   const group=new Group(key)
@@ -456,7 +549,11 @@ async function start(key) {
         return
       }
       s.ready=state==='connected'
-      if (s.ready) s.started=true
+      $('arcade').disabled=!s.ready
+      if (s.ready) {
+        s.started=true
+        s.stage.arcade.records.sync()
+      } else s.stage?.arcade.pause()
       connection(state)
       shareButton()
     },
@@ -474,6 +571,8 @@ async function start(key) {
     })
     $('address').value=invite(group.key)
     $('lobby').hidden=true
+    clearProps()
+    stopEffects()
     $('room').hidden=false
     $('time').textContent='00:00'
     connection('connecting')
@@ -572,6 +671,7 @@ document.onkeydown=e=>{
     return
   }
   if (['TEXTAREA','INPUT','SELECT'].includes(e.target.tagName)||e.isComposing) return
+  if (stage.arcade.key(e)) return
   if (e.code==='Space'&&prefs.ptt) {
     e.preventDefault()
     if (!e.repeat) {holding=true;muted=false;syncMic()}
@@ -585,5 +685,6 @@ document.onkeydown=e=>{
     case 'KeyD':$('deafen').click();break
     case 'KeyF':stage.fullscreen();break
     case 'KeyT':e.preventDefault();$('chat').click();break
+    case 'KeyG':e.preventDefault();$('arcade').click();break
   }
 }

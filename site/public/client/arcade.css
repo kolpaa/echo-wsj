@@ -1,0 +1,304 @@
+/* Coin slot in the call toolbar. Keep the microphone and the exit in place. */
+#arcade{
+  --button:linear-gradient(#fffca5,#ffe238 32%,#ffbe0d 78%,#e8920c);
+  --light:#ffffcf;--bottom:#c1730b;color:#1b112a;gap:7px;padding-inline:12px
+}
+#arcade img,.marquee img,.receipt img{image-rendering:pixelated}
+#arcade[aria-expanded=true]{background:#ffdf42}
+@media (prefers-reduced-motion:no-preference){
+  .motion #arcade:hover img{animation:wiggle .5s steps(7)}
+}
+.person .record{
+  color:var(--ink);font:700 13px monospace;white-space:nowrap;
+  padding-left:20px;background:url(./ink-cup.png) no-repeat left center/18px
+}
+/* A miniature scrap yard, with the same sky as the lobby and a real pile
+   of broken appliances under the press. The call controls stay outside. */
+#cabinet{
+  --case-width:clamp(413px,calc(53dvh + 97px),670px);
+  flex:0 0 min(55%,var(--case-width));min-width:0;min-height:0;
+  display:flex;flex-direction:column;gap:14px;padding:3px 17px 7px;
+  position:relative;z-index:3;isolation:isolate;overflow:hidden;
+  border:3px ridge #ac9cba;background:#668bdb;
+  box-shadow:0 0 0 1px #0e1020,0 3px #201541
+}
+#cabinet:before,#cabinet:after{
+  content:'';position:absolute;inset:0;z-index:-3;pointer-events:none;image-rendering:pixelated
+}
+#cabinet:before{top:-23%;bottom:20%;background:url(./station.webp) 16% center/cover no-repeat}
+#cabinet:after{
+  background:url(./salvage.jpg) center bottom/cover no-repeat;top:48%;
+  clip-path:polygon(0 11%,8% 12%,12% 9%,16% 12%,31% 17%,45% 21%,58% 10%,75% 14%,89% 19%,97% 12%,100% 11%,100% 100%,0 100%)
+}
+#cabinet .marquee{
+  display:flex;align-items:center;gap:8px;position:relative;
+  height:clamp(45px,7.7dvh,85px);flex:none
+}
+.pressTitle{flex:1;min-width:0;height:100%;margin-left:-7px}
+.pressTitle img{display:block;width:100%;height:100%;object-fit:contain;object-position:8% center;image-rendering:auto}
+#cabinet .close{
+  width:clamp(34px,4.7dvh,46px);aspect-ratio:1;height:auto;border:3px outset #abc;
+  color:#100d24;background:radial-gradient(circle at 35% 20%,#fffbb0,#ffc900 49%,#cf7310 88%);
+  border-radius:50%;box-shadow:1px 3px 0 #161438b3;opacity:1
+}
+#cabinet .close i{width:53%;height:auto}
+#cabinet .close svg{stroke-width:3}
+#cabinet #gameMute{background:radial-gradient(circle at 35% 20%,#b1ffde,#3aea8b 40%,#0a7590)}
+#cabinet #gameClose{border-radius:4px;rotate:4deg;background:#fa3631;border-color:#fc9891}
+#cabinet .close:hover:enabled{filter:brightness(1.25)}
+#cabinet .close:disabled{filter:saturate(.38) brightness(.8)}
+#cabinet .close:active:enabled{border-style:inset;translate:0 2px}
+#gameDeck{
+  flex:1;min-height:0;container-type:size;display:flex;align-items:center;gap:23px;
+  justify-content:center;position:relative
+}
+/* The left and right pipes reach behind both halves of the machine. */
+#gameDeck:before,#gameDeck:after{
+  content:'';position:absolute;z-index:-1;left:0;right:0;top:10%;height:19px;
+  border-right:9px ridge #9789b1;
+  background:linear-gradient(#251040,#8878bf 19%,#c2afee 32%,#75648f 66%,#282044 94%);
+  box-shadow:0 4px 1px #1c10295c
+}
+#gameDeck:after{top:48%;height:12px;background:linear-gradient(#36200b,#fc8f08 22%,#ffff5d 30%,#fd7801 68%,#5f2900)}
+.playArea{
+  position:relative;flex:none;width:min(52.94cqh,100cqw - 165px);aspect-ratio:9/17;
+  background:#100b2a;container-type:inline-size;
+  box-shadow:0 0 0 3px #100920,0 0 0 7px #524878,0 -3px 0 7px #a5a2c2,0 3px 0 7px #332551,0 6px 0 8px #21193080
+}
+#chute{display:block;width:100%;height:100%;image-rendering:pixelated}
+.playArea:before,.playArea:after{
+  content:'';position:absolute;top:-3px;bottom:-3px;width:10px;left:-10px;
+  background:linear-gradient(90deg,#231d39,#cb9ee6 19%,#8772a3 48%,#41345f 81%,#151322);
+  border-block:13px ridge #b8b0c1;pointer-events:none
+}
+.playArea:after{left:auto;right:-10px}
+#gameCurtain{
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;gap:3cqw;color:#fff;text-shadow:1px 2px 0 #060217;z-index:1;
+  background:linear-gradient(transparent 8%,#090226c9 37% 68%,transparent 90%)
+}
+#cabinet[data-mode=playing] #gameCurtain{display:none}
+#cabinet[data-mode=ready] #gameCurtain{
+  justify-content:flex-start;padding-top:8%;background:linear-gradient(transparent 40%,#14032b98 55%,transparent 85%)
+}
+#gameStatus{font:700 clamp(17px,12cqw,38px)/1 Pen,cursive;color:#fffb00;rotate:-5deg}
+#gameStatus:empty{display:none}
+#gameHint{font:700 clamp(13px,7.2cqw,22px)/1.1 Pen,cursive;max-width:97%}
+#gameStart{
+  font:700 clamp(13px,9cqw,27px)/1 Pen,cursive;min-height:18cqw;min-width:80%;max-width:98%;
+  background:#8dff00;border:2px solid #060317;box-shadow:-3px 4px #010013;color:#020114;
+  rotate:-2deg;border-radius:49% 51% 47% 53% / 30% 34% 31% 35%
+}
+@media (forced-colors:none){
+  #cabinet[data-mode=ready] #gameStart{
+    width:81%;height:auto;aspect-ratio:5/2;font-size:0;background:transparent url(./ink-fire.png) center/contain no-repeat;
+    image-rendering:pixelated;box-shadow:none;border:0
+  }
+  #gameStart:focus-visible{outline:2px dotted #fff987;outline-offset:1px}
+}
+#gameStart:hover{scale:1.04;rotate:2deg;filter:brightness(1.14)}
+#gameStart:active{translate:0 3px;scale:.96}
+#gameKeys{
+  display:grid;gap:1px;padding:3px 5px;background:#0d072ee6;
+  font:700 clamp(10px,5.3cqw,16px)/1.35 Tahoma,Arial,sans-serif
+}
+#gameKeys b{color:#fcff20}
+/* The shift boss is a low quality cat photo with a hand-cut silhouette. */
+.foreman{display:block;position:relative;isolation:isolate;aspect-ratio:1}
+.foreman span{
+  position:absolute;inset:0;background:url(./foreman.jpg) 52% 84%/220% auto;
+  clip-path:polygon(12% 88%,19% 73%,13% 60%,13% 39%,19% 12%,36% 31%,60% 35%,88% 30%,77% 52%,78% 69%,69% 77%,73% 88%,46% 95%,23% 94%);
+  image-rendering:pixelated;filter:contrast(1.36) saturate(1.5)
+}
+.foreman:after{
+  content:'';position:absolute;top:0;left:36%;width:45%;height:36%;rotate:24deg;
+  background:url(./ink-crown.png) center/contain no-repeat;image-rendering:pixelated
+}
+#boss{width:64%;rotate:6deg;flex:none}
+#boss:before{
+  content:'';position:absolute;inset:-1% 0 -4%;z-index:-1;
+  background:repeating-conic-gradient(#ff5000 0 11deg,#ffee00 11deg 20deg);
+  border-radius:50%;box-shadow:0 0 15px 3px #ff5f0d
+}
+#cabinet:not([data-mode=ready]) #boss{display:none}
+#cabinet[data-mode=over] #boss{display:block;width:47%;rotate:161deg;filter:hue-rotate(95deg)}
+@media(pointer:coarse){#gameKeys{display:none}}
+@container (width < 146px){#gameKeys{display:none}#boss{width:57%}}
+.gameGauges{height:100%;min-width:0;flex:1;display:flex;flex-direction:column;gap:14px;position:relative}
+.intake{position:relative;display:flex;align-items:center;height:clamp(67px,23cqh,141px)}
+#dustbin{
+  position:absolute;width:min(54%,27cqh);aspect-ratio:1;right:0;bottom:-1%;
+  background:url(./bin-mascot.webp) 0 center/300% 100% no-repeat;
+  filter:drop-shadow(2px 3px 1px #15112a99);transform-origin:50% 93%;image-rendering:pixelated
+}
+#cabinet[data-mode=over] #dustbin{background-position:100% center}
+#cabinet #dustbin.cheering{background-position:50% center}
+.crunch{position:absolute;inset:0 -4% -9% 47%;display:none;pointer-events:none;z-index:1}
+.crunch .foreman{height:81%;rotate:18deg}
+.crunch:after{
+  content:'';position:absolute;inset:40% -7% -9% -22%;rotate:-11deg;
+  background:url(./ink-bam.png) center/contain no-repeat;image-rendering:pixelated
+}
+#dustbin.crushing + .crunch{display:block}
+#dustbin.crushing{visibility:hidden}
+.nextPiece{
+  text-align:center;position:relative;width:52%;padding:0 0 3px;max-height:100%;rotate:-3deg;
+  border:5px outset #43cfc0;background:#190f37;color:#fff758;box-shadow:2px 4px #332246
+}
+.nextPiece span{display:block;font:700 clamp(12px,3.55cqw,19px)/1.25 Pen,cursive;white-space:nowrap}
+#upNext{display:block;width:100%;height:min(14cqh,77px);object-fit:contain;image-rendering:pixelated}
+.gameDisplay{
+  background:#0b021c;color:#fff;padding:6px 9px;border:6px ridge #af75ca;box-shadow:2px 4px #200f37;
+  font:700 clamp(14px,3.8cqw,22px)/1.24 Pen,cursive;position:relative
+}
+.gameDisplay div{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.gameDisplay b{font:700 clamp(16px,4.6cqw,25px)/1 monospace;color:#76ff3e}
+.gameDisplay div:first-child{color:#ffdc24;font-size:1.24em;border-bottom:1px solid #f6deff;padding-bottom:4px;margin-bottom:4px}
+#gameScore{color:#ffea35;font-size:clamp(18px,5.9cqw,32px)}
+#gameLevel{color:#02fff4}
+.receipt{
+  flex:1;min-height:0;position:relative;margin:0 3px 0 0;color:#151144;
+  display:flex;flex-direction:column;rotate:1.8deg;
+  background:repeating-linear-gradient(#ffeb98 0 calc(max(31px,6.6cqw) - 1px),#efca82 0 max(31px,6.6cqw));
+  border:1px solid #794729;box-shadow:3px 5px #1e0e376b
+}
+.receipt:before{
+  content:'';position:absolute;width:18px;height:18px;top:-10px;left:44%;
+  border-radius:50%;background:radial-gradient(circle at 35% 25%,white,#ff5048 19%,#d00908 54%,#61080e 80%);
+  box-shadow:2px 4px 2px #5a331ba8;pointer-events:none
+}
+.receipt h3{
+  display:flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;
+  margin:3px 3px 0;padding:5px 0 3px;border-bottom:2px solid #eb351d;
+  font:700 clamp(13px,3.8cqw,21px)/1.08 Pen,cursive;white-space:nowrap;color:#471125
+}
+.receipt img{width:clamp(18px,5cqw,27px)}
+#standings{margin:0;padding:0 3px 6px;overflow:auto;scrollbar-width:thin;list-style:none}
+#standings li{
+  display:flex;align-items:center;gap:4px;padding:2px 2px;height:max(31px,6.6cqw);
+  font:700 clamp(13px,3.5cqw,19px)/1.1 Pen,cursive
+}
+#standings .avatar{width:clamp(19px,5.7cqw,32px);filter:drop-shadow(1px 1px #1a144c70)}
+#standings .mine{background:#ffbb35a6}
+#standings .player{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#standings .points{font:700 clamp(12px,3.1cqw,18px)/1 monospace;color:#ab1a0b}
+#standings .rank{font:bold 12px Tahoma,sans-serif;min-width:11px}
+#gameButtons{
+  position:relative;display:flex;align-items:center;justify-content:center;flex:none;
+  height:clamp(50px,7.8dvh,80px);margin-inline:-18px;padding:0 12%;isolation:isolate
+}
+#gameButtons:before{
+  content:'';position:absolute;inset:-1px 0 -3px;background:url(./hopper.webp) center/100% 100% no-repeat;
+  image-rendering:pixelated;z-index:-1
+}
+#gameButtons button {
+  touch-action:none;flex:1;padding:0;height:100%;position:relative;
+  color:#fff;font:bold 20px monospace;isolation:isolate;opacity:1
+}
+#gameButtons button span{
+  position:absolute;bottom:17%;right:2%;font:700 13px/1 monospace;
+  color:white;text-shadow:1px 1px 0 black
+}
+#gameButtons [data-move=left]{--pos:0%}
+#gameButtons [data-move=down]{--pos:25%}
+#gameButtons [data-move=right]{--pos:50%}
+#gameButtons [data-move=ccw]{--pos:75%;margin-left:3%}
+#gameButtons [data-move=cw]{--pos:100%}
+@media (forced-colors:none){
+  #gameButtons button{font-size:0}
+  #gameButtons button:before{
+    content:'';display:block;width:100%;max-width:9.6dvh;aspect-ratio:10/7;
+    background:url(./ink-levers.png) var(--pos) center/500% 100% no-repeat;image-rendering:pixelated;
+    filter:drop-shadow(-2px 3px #000)
+  }
+  #gameButtons button:hover:enabled:before{scale:1.09;filter:brightness(1.3) drop-shadow(-2px 3px #000)}
+  #gameButtons button.held:before{translate:0 4px;scale:.91;filter:brightness(1.4)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .motion #boss:before{animation:swirl 14s steps(88) infinite}
+  .motion #boss{animation:catTilt 2.4s steps(8) infinite}
+  .motion #dustbin.crushing + .crunch{animation:lunch .79s steps(10) both}
+  .motion #gameButtons button:hover:enabled:before{animation:wiggle .4s steps(6)}
+  .motion #dustbin:hover{rotate:-9deg}
+}
+@keyframes swirl{to{transform:rotate(1turn)}}
+@keyframes catTilt{0%,100%{rotate:-7deg}50%{rotate:7deg}}
+@keyframes lunch{
+  0%{transform:translateY(25%) scale(.6)}
+  25%,72%{transform:rotate(-8deg) scale(1.08)}
+  100%{transform:translateY(-8%) rotate(9deg) scale(.8)}
+}
+#workspace:has(#cabinet:not([hidden])) #stage.solo{
+  display:flex;justify-content:center;gap:22px;padding:16px;text-align:center;
+}
+#workspace:has(#cabinet:not([hidden])) .solo #tiles{width:min(100%,390px);flex:0 1 43%;height:auto}
+@media(max-width:850px){
+  header{gap:7px;padding-inline:8px}
+  #arcade{padding-inline:7px;min-width:36px}
+  #arcade span{display:none}
+}
+@media(max-width:760px){
+  #cabinet{
+    position:absolute;top:50%;transform:translateY(-50%);left:0;right:0;margin:auto;z-index:6;
+    width:min(calc(100vw - 10px),520px);height:min(calc(100dvh - 128px),calc(189vw - 210px));
+    padding:3px 11px 6px;gap:12px
+  }
+  #workspace:has(#cabinet:not([hidden])) #stage{visibility:hidden}
+  #gameDeck{gap:15px}
+  .playArea{width:min(52.94cqh,100cqw - 144px)}
+  .pressTitle{margin:0 0 0 -5px}
+  .pressTitle img{image-rendering:pixelated}
+  #cabinet .marquee{gap:5px;height:clamp(39px,12vw,60px)}
+  #cabinet .close{width:32px}
+  #arcade{width:40px;padding:0}
+  #room header{gap:5px;padding-inline:6px}
+  header .miniLogo{width:clamp(57px,20vw,88px)}
+  header .readout{padding-inline:4px;gap:3px}
+  #gameButtons{height:clamp(46px,14vw,66px);margin-inline:-12px}
+  #gameButtons button span{right:-2%;font-size:10px}
+  .gameGauges{gap:11px}
+  .nextPiece{border-width:3px}
+  .receipt h3{gap:2px}
+}
+@media(max-width:370px){
+  #room header .key{width:33px;min-width:33px;padding:0}
+  #gameButtons [data-move=ccw]{margin-left:0}
+}
+@container (height < 350px) {
+  .gameGauges{gap:7px}
+  .gameDisplay{padding:3px 6px;font-size:13px;border-width:4px}
+  .gameDisplay div:first-child{padding-bottom:2px;margin-bottom:2px}
+  .receipt h3{margin-top:0;padding-bottom:2px}
+  .receipt{background-size:100% 26px;background-image:linear-gradient(#ffeb98 25px,#efca82 25px)}
+  .intake{height:58px}
+  #dustbin{width:min(55%,65px)}
+  .nextPiece{padding:2px}
+  #standings li{height:26px}
+}
+/* On tall phones keep a strip of live video above the controls. */
+@media(max-width:760px) and (max-aspect-ratio:10/19) {
+  #cabinet{top:auto;bottom:78px;transform:none}
+  #workspace:has(#cabinet:not([hidden])) #stage{
+    visibility:visible;height:calc(100dvh - 189vw + 60px);padding:0;
+    justify-content:center;align-items:stretch
+  }
+  #workspace:has(#cabinet:not([hidden])) :is(#waiting,.pin,#pictureTools,#pictureInfo,.sharing #tiles){display:none}
+  #workspace:has(#cabinet:not([hidden])) #stage:not(.sharing) #tiles{
+    display:flex;width:100%;height:100%;flex:auto;overflow:auto;scrollbar-width:thin;
+    justify-content:safe center
+  }
+  #workspace:has(#cabinet:not([hidden])) .tile{flex:1 0 29%;min-width:94px}
+  #workspace:has(#cabinet:not([hidden])) .tile .avatar{max-width:min(54px,55cqh);translate:0 -10%}
+  #workspace:has(#cabinet:not([hidden])) .tag{font-size:12px;padding:2px 4px;left:2px;bottom:3px;gap:3px}
+}
+@media(max-height:500px){
+  #cabinet{position:absolute;inset:3px;margin:auto;transform:none;width:min(97vw,530px);height:calc(100dvh - 8px);padding:2px 13px 3px;gap:10px;z-index:7}
+  #cabinet .marquee{height:32px}
+  #cabinet .close{width:29px}
+  #gameButtons{height:42px}
+  .intake{height:54px}
+  #dustbin{width:min(50%,65px)}
+  .gameDisplay{display:flex;gap:6px;justify-content:space-between;flex-wrap:wrap}
+  .gameDisplay div:first-child{padding:0;margin:0;border:0}
+  #upNext{height:26px}
+}

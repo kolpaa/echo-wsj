@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220">
+  <defs>
+    <pattern id="stars" width="81" height="73" patternUnits="userSpaceOnUse">
+      <path d="M7 8h1v1H7zM38 5h1.5v1H38zM51 23h1v1h-1zM71 47h2v1h-2zM36 64h1v1h-1zM15 35h1v1h-1zM24 58h1v2h-1zM79 12h1v1h-1z" fill="#fffffe" opacity=".8"/>
+    </pattern>
+    <path id="spark" fill="white" d="M0-6Q.5-.5 5 0Q.5.5 0 6Q-.5.5-5 0Q-.5-.5 0-6"/>
+    <linearGradient id="grid" x2="0" y2="1">
+      <stop stop-color="#98afff"/><stop offset="1" stop-color="#7532fd"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="158" fill="url(#stars)"/>
+  <use href="#spark" x="85" y="31"/><use href="#spark" x="21" y="95"/>
+  <use href="#spark" x="295" y="43"/><use href="#spark" x="267" y="127"/>
+  <use href="#spark" x="334" y="78"/><use href="#spark" x="99" y="104"/>
+  <path fill="#130768" opacity=".66" d="M0 158H360V220H0Z"/>
+  <path fill="none" stroke="url(#grid)" stroke-width=".8" opacity=".66" d="M0 158H360M0 162H360M0 168H360M0 177H360M0 190H360M0 210H360M180 158V220M161 158L117 220M142 158L54 220M123 158L-9 220M104 158L-72 220M85 158L-135 220M66 158L-198 220M47 158L-261 220M28 158L-324 220M9 158L-387 220M199 158L243 220M218 158L306 220M237 158L369 220M256 158L432 220M275 158L495 220M294 158L558 220M313 158L621 220M332 158L684 220M351 158L747 220"/>
+</svg>

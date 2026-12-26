@@ -14,7 +14,7 @@
 <rect x="96" y="92" width="832" height="836" rx="208" fill="url(#frame)" stroke="#071550" stroke-width="8"/>
 <g clip-path="url(#tile)">
   <rect x="110" y="102" width="803" height="808" fill="url(#bulb)"/>
-  <image href="../site/public/client/faces.webp" x="110" y="103" width="3216" height="1608"/>
+  <image href="../site/public/client/cast.webp" x="110" y="103" width="3216" height="1608"/>
   <g fill="#fff">
     <use href="#star" transform="translate(255 254)"/>
     <use href="#star" transform="translate(199 319) scale(.5)"/>
