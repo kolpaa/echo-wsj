@@ -25,5 +25,7 @@ if (process.isMainFrame) {
     setFullScreen: active => ipcRenderer.invoke('fullscreen', active),
     openPrivacy: name => ipcRenderer.invoke('privacy', name),
     signal: body => ipcRenderer.invoke('signal', body),
+    room: body => ipcRenderer.invoke('room', body),
+    inCall: active => ipcRenderer.invoke('in-call', active),
   })
 }

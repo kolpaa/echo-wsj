@@ -9,7 +9,8 @@ const command = (cmd,...args)=>execFileSync(cmd,args,{stdio:'inherit'})
 const dir = resolve('build/runtime')
 rmSync(dir,{recursive:true,force:true})
 mkdirSync(dir,{recursive:true})
-for (const path of ['desktop','site/public/client']) cpSync(path,dir+'/'+path,{recursive:true})
+cpSync('desktop',dir+'/desktop',{recursive:true})
+cpSync('build/client',dir+'/site/public/client',{recursive:true})
 delete info.devDependencies
 delete info.scripts
 writeFileSync(dir+'/package.json', JSON.stringify(info))
@@ -21,9 +22,10 @@ const [output] = await packager({
   protocols:[{name:'Echo WSJ',schemes:['echowsj']}],
   extendInfo:{
     LSMinimumSystemVersion:'14.0',
-    NSMicrophoneUsageDescription:'Голос будет слышен только собеседнику в звонке.',
+    NSMicrophoneUsageDescription:'Микрофон нужен для голосовых звонков и проверки уровня звука.',
+    NSCameraUsageDescription:'Камера нужна для видеозвонков и проверки изображения перед входом.',
     NSAudioCaptureUsageDescription:'Передача звука выбранного плеера при показе экрана.',
-    NSScreenCaptureUsageDescription:'Показ выбранного окна или экрана другу во время звонка.',
+    NSScreenCaptureUsageDescription:'Показ выбранного окна или экрана участникам звонка.',
     NSLocalNetworkUsageDescription:'Прямое соединение с собеседником по локальной сети.'
   }
 })

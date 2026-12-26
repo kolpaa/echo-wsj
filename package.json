@@ -1,22 +1,26 @@
 {
   "name": "echo-wsj",
-  "description": "Звонки и совместный просмотр видео вдвоём",
-  "version": "0.1.0",
+  "description": "Echo WSJ — групповые видеозвонки и совместный просмотр",
+  "version": "0.2.0",
   "private": true,
   "author": "kolpaa",
   "type": "module",
   "main": "desktop/main.cjs",
   "scripts": {
-    "start": "npm run native && electron .",
+    "start": "npm run web && npm run native && electron .",
     "native": "mkdir -p build && native/build.sh build/echo-audio",
     "test": "native/test.sh && node --test tests/*.test.mjs && python3 -m unittest discover -s tests",
-    "build": "npm run native && node scripts/build.mjs",
+    "build": "npm run web && npm run native && node scripts/build.mjs",
     "e2e": "node tests/e2e.mjs",
-    "check:mac": "node tests/stereo.mjs && node tests/mac.mjs && node tests/native-window.mjs"
+    "check:mac": "node tests/stereo.mjs && node tests/mac.mjs && node tests/native-window.mjs",
+    "web": "node scripts/web.mjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
+    "@fontsource/russo-one": "5.3.1",
     "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "livekit-client": "2.26.3",
     "playwright-core": "1.66.1"
   }
 }

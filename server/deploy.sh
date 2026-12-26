@@ -14,6 +14,7 @@ sed "s/__IP__/$ip/g" echo-cert.service > /etc/systemd/system/echo-cert.service
 if ! test -s /etc/echo-wsj/server.env; then
   (umask 077; printf 'ECHO_RELAY=%s\nECHO_SECRET=%s\n' "$ip" "$(openssl rand -hex 32)" > /etc/echo-wsj/server.env)
 fi
+bash media-setup.sh "$ip"
 install -m 640 -g turnserver /dev/null /etc/echo-wsj/turn.conf
 sed "s/__IP__/$ip/g" turn.conf.in > /etc/echo-wsj/turn.conf
 sed -n 's/^ECHO_SECRET=/static-auth-secret=/p' /etc/echo-wsj/server.env >> /etc/echo-wsj/turn.conf
@@ -30,4 +31,6 @@ systemctl restart echo-wsj.service
 sed "s/__IP__/$ip/g" echo-wsj.conf.in > /etc/nginx/conf.d/echo-wsj.conf
 nginx -t
 systemctl reload nginx
-systemctl is-active coturn echo-wsj echo-cert.timer nginx
+for unit in echo-media coturn echo-wsj echo-cert.timer nginx; do
+    systemctl is-active "$unit"
+done

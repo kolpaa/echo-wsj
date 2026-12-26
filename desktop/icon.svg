@@ -1,8 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
-<linearGradient id="sky" x2="0.13" y2="1"><stop stop-color="#364265"/><stop offset="1" stop-color="#11172a"/></linearGradient>
-<linearGradient id="light" x2="0.1" y2="1"><stop stop-color="#ffe9ad"/><stop offset="0.65" stop-color="#ffce80"/><stop offset="1" stop-color="#f68d67"/></linearGradient>
+  <linearGradient id="frame" x2="0.35" y2="1">
+    <stop stop-color="#f8fcff"/><stop offset=".45" stop-color="#8ec2ff"/>
+    <stop offset=".52" stop-color="#2955e8"/><stop offset="1" stop-color="#122682"/>
+  </linearGradient>
+  <radialGradient id="bulb" r=".75" cy=".6">
+    <stop stop-color="#81ecff"/><stop offset=".5" stop-color="#3888ff"/>
+    <stop offset=".84" stop-color="#0b32bf"/><stop offset="1" stop-color="#080753"/>
+  </radialGradient>
+  <clipPath id="tile"><rect x="113" y="106" width="798" height="798" rx="191"/></clipPath>
+  <path id="star" d="M0 -48Q4 -6 33 0Q4 4 0 48Q-4 5 -33 0Q-4 -5 0 -48Z"/>
 </defs>
-<rect x="98" y="98" width="828" height="828" rx="200" fill="url(#sky)" stroke="#566080" stroke-width="5"/>
-<path d="M228 467v90m142-213v336m142-437v538m142-437v336m142-213v90" stroke="url(#light)" stroke-width="97" stroke-linecap="round"/>
+<rect x="96" y="92" width="832" height="836" rx="208" fill="url(#frame)" stroke="#071550" stroke-width="8"/>
+<g clip-path="url(#tile)">
+  <rect x="110" y="102" width="803" height="808" fill="url(#bulb)"/>
+  <image href="../site/public/client/faces.webp" x="110" y="103" width="3216" height="1608"/>
+  <g fill="#fff">
+    <use href="#star" transform="translate(255 254)"/>
+    <use href="#star" transform="translate(199 319) scale(.5)"/>
+    <use href="#star" transform="translate(795 670) scale(.78)"/>
+  </g>
+</g>
 </svg>

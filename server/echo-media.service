@@ -1,0 +1,25 @@
+[Unit]
+Description=Echo WSJ group media router
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=livekit.yaml:/etc/echo-wsj/livekit.yaml
+ExecStart=/opt/echo-wsj/livekit-server --config %d/livekit.yaml
+Restart=on-failure
+RestartSec=3
+Environment=GOMEMLIMIT=190MiB
+MemoryMax=300M
+LimitNOFILE=65536
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

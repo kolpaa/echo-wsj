@@ -1,6 +1,6 @@
 'use strict'
 
-const { app, BrowserWindow, Menu, desktopCapturer, ipcMain, session, shell, systemPreferences } = require('electron')
+const { app, BrowserWindow, Menu, desktopCapturer, ipcMain, session, shell, systemPreferences, powerSaveBlocker } = require('electron')
 const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')
 const { createInterface } = require('node:readline')
@@ -9,8 +9,8 @@ const { pathToFileURL } = require('node:url')
 
 const page = pathToFileURL(join(__dirname, '../site/public/client/index.html')).href
 const helper = join(app.isPackaged ? process.resourcesPath : join(__dirname, '../build'), 'echo-audio')
-const endpoint = 'https://187.52.41.145:8443/api/signal'
-let win, pendingInvite, listening, selection, audio
+const api = 'https://187.52.41.145:8443/api/'
+let win, pendingInvite, listening, selection, audio, sleepBlocker
 const available = new Map()
 const audioPids = new Set()
 
@@ -99,9 +99,10 @@ function mediaPermissions(ses) {
   function allow(contents, permission, details) {
     if (!isLocal(contents) || details.isMainFrame === false) return false
     if (permission === 'media') {
-      // Only microphone input. Do not grant camera or generic media requests.
-      if (details.mediaTypes) return details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio'
-      return details.mediaType === 'audio'
+      // Microphone and camera are requested separately by getUserMedia.
+      // Neither starting a voice call nor enumerating devices starts a camera.
+      const types = details.mediaTypes ?? [details.mediaType]
+      return types.length === 1 && (types[0] === 'audio' || types[0] === 'video')
     }
     if (permission === 'display-capture') {
       return !!selection && selection.expires > Date.now() && !details.mediaTypes?.includes('audio')
@@ -180,25 +181,38 @@ function startAudio(pid) {
 handle('start-audio', startAudio)
 handle('stop-audio', stopAudio)
 
-handle('signal', async data => {
+async function post(route, data) {
   const body = JSON.stringify(data)
   if (!body || Buffer.byteLength(body) > 256 * 1024) throw new Error('Неверный размер сообщения.')
-  const response = await fetch(endpoint, {
+  const response = await fetch(api + route, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body, redirect: 'error', signal: AbortSignal.timeout(20000),
   })
   return response.json()
-})
+}
+handle('signal', data => post('signal', data))
+handle('room', data => post('room', data))
+
+function inCall(active) {
+  if (active === true && sleepBlocker === undefined) {
+    sleepBlocker = powerSaveBlocker.start('prevent-display-sleep')
+  } else if (active === false && sleepBlocker !== undefined) {
+    powerSaveBlocker.stop(sleepBlocker)
+    sleepBlocker = undefined
+  }
+}
+handle('in-call', inCall)
 handle('fullscreen', active => {
   if (typeof active === 'boolean') win.setFullScreen(active)
 })
 handle('privacy', name => {
-  if (name !== 'microphone' && name !== 'screen') throw new Error('Неизвестный раздел настроек.')
-  const panel = name === 'screen' ? 'ScreenCapture' : 'Microphone'
+  if (!['microphone', 'camera', 'screen'].includes(name)) throw new Error('Неизвестный раздел настроек.')
+  const panel = { screen: 'ScreenCapture', microphone: 'Microphone', camera: 'Camera' }[name]
   return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_' + panel)
 })
 
 function reset() {
+  inCall(false)
   stopAudio()
   listening = false
   selection = undefined
@@ -213,7 +227,7 @@ app.whenReady().then(() => {
     { label: 'Окно', submenu: [{ role: 'minimize' }, { role: 'togglefullscreen' }, { role: 'close' }] },
   ]))
   win = new BrowserWindow({
-    width: 1060, height: 700, minWidth: 790, minHeight: 580,
+    width: 1140, height: 760, minWidth: 880, minHeight: 620,
     title: 'Echo WSJ', backgroundColor: '#151619', titleBarStyle: 'hiddenInset', show: false,
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
@@ -233,5 +247,5 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => win.show())
   return win.loadURL(page)
 })
-app.on('before-quit', stopAudio)
+app.on('before-quit', reset)
 app.on('window-all-closed', () => app.quit())

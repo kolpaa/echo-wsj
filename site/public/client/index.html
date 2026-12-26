@@ -4,109 +4,196 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#151619">
-<meta name="description" content="Позвоните другу и смотрите видео вместе. Голос и звук фильма регулируются отдельно.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://187.52.41.145:8443; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'">
+<meta name="theme-color" content="#1464df">
+<meta name="description" content="Echo WSJ — звонки, чат и совместный просмотр для компании до 12 человек.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://187.52.41.145:8443 wss://187.52.41.145:8443; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'none'">
 <title>Echo WSJ</title>
-<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="icon" href="./mark.png" type="image/png">
 <link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js"></script>
+<script type="module" src="./echo.js"></script>
 </head>
 <body>
 <div class="drag"></div>
 <main id="lobby">
-  <div class="art"><div class="logo"><img src="./mark.svg" alt="">Echo WSJ</div></div>
-  <div class="entry">
-    <div class="top">
-      <a id="download" href="https://github.com/kolpaa/echo-wsj/releases/latest/download/Echo-WSJ-mac-arm64.zip" title="Apple Silicon, macOS 14 или новее"><i data-icon="download"></i>Скачать для Mac</a>
-      <button class="icon" data-settings aria-label="Настройки звука" title="Настройки звука"><i data-icon="sliders"></i></button>
-    </div>
-    <div class="form">
-      <h1 id="heading">Смотреть вместе</h1>
-      <p class="lead" id="lead">Создайте звонок и отправьте ссылку другу.</p>
-      <button class="action primary" id="start"><i data-icon="phone"></i><span>Создать звонок</span></button>
-      <div id="enter">
-        <div class="separator">или</div>
-        <form id="joinForm">
-          <div class="field"><i data-icon="link"></i><input id="url" aria-label="Ссылка на звонок" placeholder="Вставьте ссылку на звонок" autocomplete="off" spellcheck="false"></div>
-          <button class="action secondary" id="join" disabled>Присоединиться</button>
+  <nav class="top">
+    <a class="key" id="download" href="https://github.com/kolpaa/echo-wsj/releases/latest/download/Echo-WSJ-mac-arm64.zip" title="Apple Silicon, macOS 14+"><i data-icon="download"></i>Скачать для Mac</a>
+    <button class="key square" data-theme title="Сменить тему" aria-label="Сменить тему"><i data-icon="moon"></i></button>
+    <button class="key square" data-settings title="Настройки" aria-label="Настройки"><i data-icon="settings"></i></button>
+  </nav>
+  <div class="terminal">
+    <h1 class="logo" aria-label="Echo WSJ">
+      <svg viewBox="0 0 530 136" role="img" aria-label="Echo WSJ">
+        <defs>
+          <linearGradient id="sunny" x2="0" y2="1"><stop stop-color="#fffdd5"/><stop offset=".18" stop-color="#fff770"/><stop offset=".5" stop-color="#ffdc00"/><stop offset=".51" stop-color="#ffae00"/><stop offset=".9" stop-color="#ffdb12"/><stop offset="1" stop-color="#fff583"/></linearGradient>
+          <linearGradient id="ice" x2="0" y2="1"><stop stop-color="white"/><stop offset=".4" stop-color="#dcffff"/><stop offset=".51" stop-color="#a8e8ff"/><stop offset=".52" stop-color="#4aacfa"/><stop offset=".85" stop-color="#84ebff"/><stop offset="1" stop-color="white"/></linearGradient>
+          <text style="font:94px Russo,sans-serif;letter-spacing:-.04em" id="word" x="0" y="98" textLength="455" lengthAdjust="spacingAndGlyphs">Echo WSJ</text>
+          <path id="spark" d="M0 -22Q2 -2 17 0Q2 2 0 22Q-2 2 -17 0Q-2 -2 0 -22Z"/>
+        </defs>
+        <g transform="translate(52 0) skewX(-11)" stroke-linejoin="round" stroke-linecap="round">
+          <use href="#word" stroke="#13134d" stroke-width="16" y="11"/>
+          <use href="#word" stroke="#3235ad" stroke-width="10" y="9"/>
+          <use href="#word" stroke="#151454" stroke-width="14" y="3"/>
+          <use href="#word" stroke="#f6feff" stroke-width="6"/>
+          <use href="#word" stroke="#131355" stroke-width="3"/>
+          <text x="0" y="98" textLength="455" lengthAdjust="spacingAndGlyphs" paint-order="stroke"><tspan fill="url(#sunny)">Echo</tspan><tspan fill="url(#ice)"> WSJ</tspan></text>
+        </g>
+        <g fill="#fff" stroke="#191d6e" stroke-width="2"><use href="#spark" transform="translate(34 43) scale(.92)"/><use href="#spark" transform="translate(19 74) scale(.46)"/><use href="#spark" transform="translate(501 85)"/></g>
+      </svg>
+    </h1>
+    <section class="console metal">
+      <div class="wire left"></div><div class="wire right"></div>
+      <div class="rail"><b class="screw"></b><span></span><div class="vent"></div><span></span><b class="screw"></b></div>
+      <div class="faceplate">
+        <div class="preview">
+          <div class="monitor" id="preview">
+            <div class="avatar" id="myFace"></div>
+            <video muted playsinline id="selfCam" hidden></video>
+            <button class="arrow" id="prev" aria-label="Предыдущий аватар"><i data-icon="prev"></i></button>
+            <button class="arrow" id="next" aria-label="Следующий аватар"><i data-icon="next"></i></button>
+          </div>
+          <div class="switches">
+            <button class="key" data-mic><i data-icon="mic"></i><span>Микрофон</span><em></em></button>
+            <button class="key" data-camera><i data-icon="camOff"></i><span>Камера</span><em></em></button>
+          </div>
+        </div>
+        <form class="actions" id="entry">
+          <label for="name">Ваше имя</label>
+          <input id="name" maxlength="32" placeholder="Гость" autocomplete="nickname" spellcheck="false">
+          <button type="submit" class="key green" id="start"><i data-icon="phone"></i><span>Создать звонок</span></button>
+          <button type="button" class="key blue" id="join"><i data-icon="link"></i>Войти по ссылке</button>
+          <a id="deepLink" class="key blue" hidden>Открыть в приложении</a>
+          <button id="back" class="plain" type="button" hidden>Отменить вход</button>
         </form>
       </div>
-      <a id="deepLink" class="action secondary" hidden>Открыть в Echo WSJ</a>
-      <button id="back" class="link" hidden>Вернуться на главную</button>
-    </div>
-    <div class="audioRow">
-      <button data-mic title="Выключить микрофон"><i data-icon="mic"></i><span>Микрофон</span></button>
-      <button data-settings><i data-icon="headphones"></i><span>Звук</span><i data-icon="down"></i></button>
-    </div>
+      <div class="rail lower"><b class="screw"></b><span></span><div class="plaque"><i data-icon="group"></i>До 12 участников</div><span></span><b class="screw"></b></div>
+    </section>
   </div>
 </main>
 <main id="room" hidden>
-  <header>
-    <div class="brand"><img src="./mark.svg" alt="">Echo WSJ</div>
-    <div id="connection"><i data-icon="bars"></i><span>Подключение</span></div>
-    <button class="icon" data-settings aria-label="Настройки" title="Настройки"><i data-icon="sliders"></i></button>
+  <header class="metal">
+    <strong class="miniLogo">Echo WSJ</strong>
+    <button id="connection" title="Статистика связи"><i data-icon="bars"></i><span>Подключение</span></button>
+    <time id="time">00:00</time>
+    <div class="spacer"></div>
+    <button class="key" id="copy"><i data-icon="link"></i><span>Пригласить</span></button>
+    <button class="key square" data-theme aria-label="Сменить тему" title="Сменить тему"><i data-icon="moon"></i></button>
+    <button class="key square" data-settings aria-label="Настройки" title="Настройки"><i data-icon="settings"></i></button>
   </header>
-  <div id="stage">
-    <div id="scene"></div>
-    <div id="waiting">
-      <div class="pulse"><i data-icon="wave"></i></div>
-      <h2 id="status">Создаём звонок…</h2>
-      <p id="hint"></p>
-      <div id="invitation" hidden>
-        <input id="address" readonly aria-label="Ссылка на звонок">
-        <button id="copy" class="action primary"><i data-icon="copy"></i><span>Скопировать</span></button>
+  <div id="workspace">
+    <section id="stage">
+      <div id="movie" hidden>
+        <video id="screen" autoplay playsinline></video>
+        <div id="pictureInfo"><span id="presenter"></span><span id="resolution"></span></div>
+        <div id="pictureTools">
+          <label id="filmVolume" title="Громкость демонстрации"><i data-icon="volume"></i><input id="quickGain" type="range" min="0" max="100" aria-label="Звук демонстрации"></label>
+          <button id="filmQuality" title="Качество демонстрации"><i data-icon="sliders"></i><span>Авто</span></button>
+          <button id="expand" title="Во весь экран (F)" aria-label="Во весь экран"><i data-icon="expand"></i></button>
+        </div>
       </div>
-    </div>
-    <video id="screen" autoplay playsinline hidden></video>
-    <audio id="voice" autoplay></audio>
-    <button id="listen" class="action primary" hidden>Включить звук</button>
-    <div id="badge" hidden></div>
-    <button id="expand" class="icon" aria-label="На весь экран" title="На весь экран (F)" hidden><i data-icon="expand"></i></button>
+      <div id="tiles"></div>
+      <div id="waiting">
+        <h2>Звонок создан</h2><p>Отправьте друзьям ссылку на вход</p>
+        <div class="inviteBox"><input id="address" readonly aria-label="Ссылка на звонок"><button class="key green" id="copyLink"><i data-icon="copy"></i>Скопировать</button></div>
+      </div>
+      <div id="reactions" aria-live="polite"></div>
+      <button id="listen" class="key green" hidden>Включить звук</button>
+    </section>
+    <aside id="panel" class="metal" hidden>
+      <div class="title"><h2 id="panelTitle"></h2><button class="close" id="hidePanel" aria-label="Закрыть панель"><i data-icon="x"></i></button></div>
+      <section id="chatPane" hidden>
+        <div id="messages" role="log" aria-live="polite">
+          <p id="emptyChat">Здесь будут сообщения участников.<br>Чат доступен во время звонка.</p>
+        </div>
+        <form id="chatForm"><textarea rows="2" id="message" aria-label="Сообщение" maxlength="2000" placeholder="Сообщение…"></textarea>
+          <button class="key green square" type="submit" id="send" aria-label="Отправить" title="Отправить (Enter)"><i data-icon="send"></i></button></form>
+      </section>
+      <section id="peoplePane" hidden>
+        <button class="key" id="lock"><i data-icon="unlock"></i><span>Закрыть вход</span></button>
+        <div id="participants"></div>
+      </section>
+      <section id="mixPane" hidden>
+        <button class="key" id="deafen"><i data-icon="headphones"></i><span>Отключить звук</span></button>
+        <div class="level"><label for="gainMovie">Демонстрация</label><output></output><input type="range" id="gainMovie" min="0" max="100"></div>
+        <div class="level"><label for="gainVoice">Все голоса</label><output></output><input type="range" id="gainVoice" min="0" max="100"></div>
+        <div id="individual"></div>
+      </section>
+    </aside>
   </div>
-  <footer>
-    <button class="tool" data-mic><i data-icon="mic"></i><span>Микрофон</span></button>
-    <button class="tool" id="mix" data-settings><i data-icon="volume"></i><span>Звук</span></button>
-    <button class="tool" id="share" disabled><i data-icon="screen"></i><span>Показать экран</span></button>
-    <button class="tool" id="hangup" title="Завершить звонок"><i data-icon="hang"></i><span>Выйти</span></button>
+  <footer class="metal">
+    <button class="key tool" data-mic><i data-icon="mic"></i><span>Микрофон</span></button>
+    <button class="key tool" data-camera><i data-icon="camOff"></i><span>Камера</span></button>
+    <button class="key tool" id="share" title="Показать экран (S)"><i data-icon="screen"></i><span>Показ экрана</span></button>
+    <button class="key tool" id="mix" data-panel="mix" title="Громкость и звук"><i data-icon="sliders"></i><span>Звук</span></button>
+    <button class="key tool" id="people" data-panel="people" title="Участники"><i data-icon="group"></i><span id="count">1</span></button>
+    <button class="key tool" id="chat" data-panel="chat" title="Чат (T)"><i data-icon="chat"></i><span>Чат</span><b id="unread" hidden></b></button>
+    <div id="reactBox">
+      <button class="key tool" id="react" aria-label="Реакции" title="Реакции"><i data-icon="smile"></i></button>
+      <div class="metal" id="stickers" hidden></div>
+    </div>
+    <button class="key tool red" id="hangup" title="Выйти из звонка"><i data-icon="hang"></i><span>Выйти</span></button>
   </footer>
 </main>
-<dialog id="settings">
-  <div class="modalTitle"><h2>Звук и видео</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
-  <div class="modalBody">
+<dialog id="joinDialog" class="metal">
+  <div class="title"><h2>Вход по ссылке</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <form id="joinForm" class="stack">
+    <label>Ссылка на звонок<input id="url" required autofocus placeholder="Вставьте приглашение" autocomplete="off" spellcheck="false"></label>
+    <button class="key green" type="submit">Присоединиться</button>
+  </form>
+</dialog>
+<dialog id="settings" class="metal">
+  <div class="title"><h2>Настройки</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="tabs">
+    <button class="key" data-tab="audio">Звук</button><button class="key" data-tab="visual">Видео</button><button class="key" data-tab="general">Общие</button>
+  </div>
+  <div class="stack" id="audioTab">
     <label>Микрофон<select id="input"></select></label>
-    <div class="meter" id="meter" hidden><div></div></div>
-    <button class="link" id="testMic">Проверить микрофон</button>
-    <button class="link" id="micPrivacy" hidden>Открыть доступ в настройках macOS</button>
+    <div id="meter" hidden><div></div></div>
+    <button class="plain" id="testMic">Проверить микрофон</button>
+    <button class="plain" id="micPrivacy" hidden>Открыть доступ в macOS</button>
     <label>Вывод звука<select id="output"></select></label>
     <p id="outputNote" class="small" hidden></p>
-    <div class="levels">
-      <label>Голос друга<input id="gainVoice" type="range" min="0" max="100" value="100"><output>100%</output></label>
-      <label>Звук видео<input id="gainMovie" type="range" min="0" max="100" value="85"><output>85%</output></label>
-    </div>
-    <label>Качество демонстрации<select id="quality">
-      <option value="auto">Авто · до 1080p, 60 кадров/с</option>
-      <option value="1080">До 1080p, 30 кадров/с</option>
-      <option value="720">До 720p, 30 кадров/с</option>
-    </select></label>
-    <p id="stats" class="small" hidden></p>
-    <p class="small">Для просмотра через колонки включено эхоподавление. С наушниками меньше риск, что микрофон подхватит звук фильма.</p>
-    <button class="action primary" data-close>Готово</button>
+    <label><input type="checkbox" id="noise">Шумоподавление</label>
+    <label><input type="checkbox" id="autoGain">Автоматическая громкость микрофона</label>
+    <label><input type="checkbox" id="ptt">Говорить при нажатии пробела</label>
+    <p class="small">Эхоподавление включено. Для просмотра фильма лучше использовать наушники.</p>
   </div>
+  <div class="stack" id="visualTab" hidden>
+    <label>Камера<select id="camera"></select></label>
+    <video id="camTest" muted playsinline hidden></video>
+    <button class="plain" id="testCam">Проверить камеру</button>
+    <button class="plain" id="camPrivacy" hidden>Открыть доступ в macOS</button>
+    <label>Качество демонстрации<select id="quality"></select></label>
+    <p class="small">Это верхняя граница. При слабом соединении качество снизится автоматически для каждого зрителя.</p>
+    <p class="small" id="stats" hidden></p>
+  </div>
+  <div class="stack" id="generalTab" hidden>
+    <label>Тема<select id="theme"><option value="day">Светлая</option><option value="night">Тёмная</option><option value="system">Системная</option></select></label>
+    <label><input type="checkbox" id="mirror">Отразить своё видео</label>
+    <label><input type="checkbox" id="motion">Анимация аватаров</label>
+    <h3>Горячие клавиши</h3>
+    <p class="shortcuts"><kbd>M</kbd>Микрофон<kbd>V</kbd>Камера<kbd>S</kbd>Демонстрация<kbd>T</kbd>Чат<kbd>F</kbd>Весь экран<kbd>D</kbd>Звук</p>
+  </div>
+  <button class="key green done" data-close>Готово</button>
 </dialog>
-<dialog id="picker">
-  <div class="modalTitle"><h2>Демонстрация экрана</h2><button class="icon" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
-  <div class="modalBody">
-    <div class="refreshRow">
-      <p class="small">Если окна нет в списке, откройте его поверх остальных.</p>
-      <button class="link" id="refresh">Обновить</button>
-    </div>
+<dialog id="picker" class="metal">
+  <div class="title"><h2>Демонстрация экрана</h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="stack">
+    <div id="refreshRow"><p class="small">Не видно окна? Разверните его и обновите список.</p><button class="plain" id="refresh">Обновить</button></div>
     <div id="sources"></div>
-    <button class="link" id="screenPrivacy" hidden>Разрешить запись экрана в macOS</button>
+    <button class="plain" id="screenPrivacy" hidden>Разрешить запись экрана в macOS</button>
     <label id="appAudio">Передавать звук<select id="sourceAudio"></select></label>
     <p class="small" id="audioHelp"></p>
-    <button class="action primary" id="publish" disabled>Начать показ</button>
+    <label>Качество показа<select id="shareQuality"></select></label>
+    <button class="key green" id="publish" disabled>Начать показ</button>
+  </div>
+</dialog>
+<dialog id="confirm" class="metal">
+  <div class="title"><h2 id="question"></h2><button class="close" data-close aria-label="Закрыть"><i data-icon="x"></i></button></div>
+  <div class="stack">
+    <button class="key red" id="yes"></button>
+    <button class="key" id="cancel" data-close>Отмена</button>
   </div>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<div id="audioPlayers" hidden></div>
 </body></html>

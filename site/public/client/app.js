@@ -1,510 +1,589 @@
 import {icon} from './icons.js'
-import {Call} from './rtc.js'
-import {newKey, invite, parseInvite, Mailbox} from './mailbox.js'
-import {microphone, meter, capture} from './media.js'
+import { $, all, prefs, save, notify, avatar, ask, mac, showMedia } from './ui.js'
+import {Group, invite, parseInvite} from './group.js'
+import {Stage,output} from './stage.js'
+import {Conference} from './conference.js'
+import {microphone, camera, meter, capture, applyQuality} from './media.js'
 
-const $ = id => document.getElementById(id)
-const all = (sel,fn) => document.querySelectorAll(sel).forEach(fn)
-const mac = window.echoWSJ
-if (mac) document.body.classList.add('mac')
-const devices = navigator.mediaDevices
-const screens = [$('voice'),$('screen')]
-const prefs = {}
-for (const [name,value] of Object.entries({input:'',output:'',quality:'auto',gainVoice:100,gainMovie:85})) {
-  prefs[name] = localStorage.getItem('echo.'+name) ?? value
+const devices=navigator.mediaDevices
+const qualities = [['auto','Авто · до 1080p / 60'],['1080','1080p / 30'],['720fast','720p / 60'],['720','720p / 30'],['540','540p / 24']]
+let session, invited, cam, mic, trialCam, trialMic, stopMeter, muted=false, holding=false, micBusy=false, camBusy=false
+const quiet = ()=>muted || (prefs.ptt && !holding)
+function profile(delta=0) {
+  save('avatar',(prefs.avatar+delta+8)%8)
+  avatar($('myFace'),prefs.avatar)
 }
-function remember(name,value) {
-  prefs[name] = value
-  localStorage.setItem('echo.'+name,value)
+profile()
+$('prev').onclick=()=>profile(-1)
+$('next').onclick=()=>profile(1)
+$('name').value=prefs.name
+function displayButtons() {
+  all('[data-mic]',b=>{
+    const off=quiet()
+    icon(b.firstElementChild,off?'off':'mic')
+    b.classList.toggle('on',!off)
+    b.title=prefs.ptt?'Удерживайте пробел для разговора':(off?'Включить':'Выключить')+' микрофон (M)'
+    b.setAttribute('aria-pressed',String(!off))
+    b.querySelector('span').textContent=prefs.ptt?'Пробел':(!muted?'Микрофон':'Без звука')
+    b.disabled=micBusy
+  })
+  all('[data-camera]',b=>{
+    icon(b.firstElementChild,cam?'cam':'camOff')
+    b.title=(cam?'Выключить':'Включить')+' камеру (V)'
+    b.setAttribute('aria-pressed',String(!!cam))
+    b.classList.toggle('on',!!cam)
+    b.disabled=camBusy
+  })
+  for (const id of ['myFace','prev','next']) $(id).hidden=!!cam
+  $('selfCam').hidden=!cam
+  showMedia($('selfCam'),session?null:cam)
 }
-let session, invited, silent = false, trial, stopMeter, notifyTimer, idleTimer
-function notify(text) {
-  const toast = $('toast')
-  const target = document.querySelector('dialog[open]') || document.body
-  target.append(toast)
-  toast.textContent = text
-  toast.hidden = false
-  clearTimeout(notifyTimer)
-  notifyTimer = setTimeout(()=>toast.hidden = true,5500)
-}
+displayButtons()
+
+const clean = error=>/[а-яё]/i.test(error?.message)?error.message:'Не удалось подключиться. Проверьте соединение и повторите попытку.'
 
 function enter(key) {
   if (session) return
-  invited = key
-  $('heading').textContent = key ? 'Вас ждут в звонке' : 'Смотреть вместе'
-  $('lead').textContent = key ? 'Проверьте звук и подключайтесь, когда будете готовы.' : 'Создайте звонок и отправьте ссылку другу.'
-  $('start').querySelector('span').textContent = key ? (mac ? 'Присоединиться' : 'Войти в браузере') : 'Создать звонок'
-  $('enter').hidden = !!key
-  $('deepLink').hidden = !key || !!mac
-  $('back').hidden = !key
-  if (key) $('deepLink').href = 'echowsj://join/'+key
-  $('url').value = ''
-  $('join').disabled = true
-}
-$('url').oninput = () => $('join').disabled = !$('url').value.trim()
-$('back').onclick = ()=>enter()
-$('start').onclick = ()=>start(invited)
-$('joinForm').onsubmit = e=>{
-  e.preventDefault()
-  const key = parseInvite($('url').value)
-  if (key) start(key)
-  else notify('Вставьте полную ссылку из Echo WSJ.')
+  invited=key
+  $('start').lastElementChild.textContent=key?'Присоединиться':'Создать звонок'
+  $('join').hidden=!!key
+  $('deepLink').hidden=!key||!!mac
+  $('back').hidden=!key
+  if (key) $('deepLink').href='echowsj://join/'+key
 }
 function readHash() {
   if (!location.hash) return
-  const key = parseInvite(location.hash.slice(1))
+  const key=parseInvite(location.hash.slice(1))
   history.replaceState(null,'',location.pathname)
   if (key) enter(key)
   else notify('Проверьте ссылку на звонок.')
 }
 readHash()
-window.onhashchange = readHash
+window.onhashchange=readHash
 mac?.onInvite(enter)
-$('address').onclick = e=>e.target.select()
-$('copy').onclick = async()=>{
-  const text = $('address').value
-  try { await navigator.clipboard.writeText(text) }
+$('back').onclick=()=>enter()
+$('entry').onsubmit=e=>{e.preventDefault();start(invited)}
+$('join').onclick=()=>{ $('url').value=''; $('joinDialog').showModal() }
+$('joinForm').onsubmit=e=>{
+  e.preventDefault()
+  const key=parseInvite($('url').value)
+  if (!key) return notify('Вставьте полную ссылку из Echo WSJ.')
+  $('joinDialog').close()
+  start(key)
+}
+$('address').onclick=e=>e.target.select()
+$('copy').onclick=$('copyLink').onclick=async()=>{
+  try { await navigator.clipboard.writeText($('address').value) }
   catch {
     $('address').select()
-    if (!document.execCommand('copy')) return notify('Скопируйте выделенную ссылку сочетанием ⌘C.')
+    if (!document.execCommand('copy')) return notify('Скопируйте ссылку с помощью ⌘C.')
   }
-  const button = $('copy')
-  icon(button.firstElementChild,'check')
-  button.lastElementChild.textContent = 'Готово'
-  setTimeout(()=>{
-    icon(button.firstElementChild,'copy')
-    button.lastElementChild.textContent = 'Скопировать'
-  },1800)
+  notify('Ссылка скопирована. Отправьте её друзьям.')
 }
-
-function updateMic() {
-  all('[data-mic]',button=>{
-    icon(button.firstElementChild,silent?'off':'mic')
-    button.classList.toggle('muted',silent)
-    button.title = (silent?'Включить':'Выключить')+' микрофон (M)'
-    button.setAttribute('aria-pressed',String(!silent))
-    button.lastElementChild.textContent = silent ? 'Без микрофона' : 'Микрофон'
-  })
-}
-async function setMic(s, id) {
-  const next = await microphone(id)
-  if (s !== session) return next.stop()
-  next.enabled = !silent
-  try { await s.call.setTrack('voice',next) }
-  catch(e) { next.stop(); throw e }
-  if (s !== session) return next.stop()
-  s.mic?.stop()
-  s.mic = next
-  next.onended = ()=>{
-    if (session !== s || s.mic !== next) return
-    s.mic = null
-    silent = true
-    updateMic()
-    sendState()
-    notify('Микрофон отключён. Выберите другой в настройках звука.')
-  }
-  if ($('settings').open) showMeter()
-}
-function micError() {
-  $('micPrivacy').hidden = !mac
-  notify('Микрофон недоступен. Проверьте разрешения или выберите другое устройство в настройках звука.')
-}
-async function toggleMic() {
-  silent = !silent
-  updateMic()
-  if (!session) return
-  if (session.mic) session.mic.enabled = !silent
-  else if (!silent) {
-    try { await setMic(session,prefs.input) }
-    catch { silent = true; updateMic(); micError() }
-  }
-  sendState()
-}
-all('[data-mic]',b=>b.onclick = toggleMic)
-updateMic()
 
 async function listDevices() {
-  const items = await devices?.enumerateDevices().catch(()=>[]) || []
-  for (const kind of ['input','output']) {
-    const select = $(kind)
+  const items=await devices?.enumerateDevices().catch(()=>[])||[]
+  for (const [id,type] of [['input','audioinput'],['output','audiooutput'],['camera','videoinput']]) {
+    const select=$(id)
     select.replaceChildren(new Option('Как в системе',''))
-    for (const item of items.filter(d=>d.kind === 'audio'+kind && d.deviceId && d.deviceId !== 'default')) {
-      select.add(new Option(item.label || 'Устройство '+select.length,item.deviceId))
+    for (const dev of items.filter(d=>d.kind===type&&d.deviceId&&d.deviceId!=='default')) {
+      select.add(new Option(dev.label||'Устройство '+select.length,dev.deviceId))
     }
-    select.value = [...select.options].some(o=>o.value===prefs[kind]) ? prefs[kind] : ''
+    select.value=[...select.options].some(o=>o.value===prefs[id])?prefs[id]:''
   }
-  const supported = !!$('voice').setSinkId
-  $('output').disabled = !supported
-  $('outputNote').hidden = supported && $('output').length > 1
-  $('outputNote').textContent = supported ? 'Проверьте микрофон, чтобы открыть список доступных устройств.' : 'В этом браузере выход выбирается в системных настройках.'
+  const supported=!!$('screen').setSinkId
+  $('output').disabled=!supported
+  $('outputNote').hidden=supported&&$('output').length>1
+  $('outputNote').textContent=supported?'Для доступа к списку устройств проверьте микрофон.':'Выберите выход звука в настройках системы.'
 }
 devices?.addEventListener('devicechange',listDevices)
-function showMeter() {
+$('output').onchange=e=>output(e.target.value)
+function permission(kind) {
+  const video=kind==='camera'
+  $(video?'camPrivacy':'micPrivacy').hidden=!mac
+  notify((video?'Камера недоступна.':'Микрофон недоступен.')+' Проверьте разрешения или выберите другое устройство.')
+}
+$('micPrivacy').onclick=()=>mac.openPrivacy('microphone')
+$('camPrivacy').onclick=()=>mac.openPrivacy('camera')
+$('screenPrivacy').onclick=()=>mac.openPrivacy('screen')
+const stop=t=>t?.stop()
+function settingsPreview() {
   stopMeter?.()
-  const track = session?.mic || trial
-  $('meter').hidden = !track
-  if (track) stopMeter = meter(track,$('meter').firstElementChild)
-  $('testMic').textContent = trial?'Остановить проверку':'Проверить микрофон'
-  $('testMic').hidden = !!session?.mic
+  stopMeter=null
+  const sound=mic||trialMic
+  const audio=$('settings').open&&!$('audioTab').hidden
+  const image=$('settings').open&&!$('visualTab').hidden?(cam||trialCam):null
+  $('meter').hidden=!sound||!audio
+  if (sound&&audio) stopMeter=meter(sound,$('meter').firstElementChild)
+  $('testMic').hidden=!!mic
+  $('testMic').textContent=trialMic?'Остановить проверку':'Проверить микрофон'
+  $('camTest').hidden=!image
+  showMedia($('camTest'),image)
+  $('testCam').hidden=!!cam
+  $('testCam').textContent=trialCam?'Остановить проверку':'Проверить камеру'
 }
-function stopTrial() {
-  stopMeter?.()
-  stopMeter = null
-  trial?.stop()
-  trial = null
+function stopTests() {
+  stop(trialCam); stop(trialMic)
+  trialCam=trialMic=null
+  settingsPreview()
 }
-$('testMic').onclick = async()=>{
-  if (trial) { stopTrial(); showMeter(); return }
-  try {
-    const track = await microphone(prefs.input)
-    if (!$('settings').open) return track.stop()
-    trial = track
-    $('micPrivacy').hidden = true
-    showMeter()
-    await listDevices()
-  } catch { micError() }
-}
-$('input').onchange = async e=>{
-  const id = e.target.value
-  try {
-    if (session?.mic) await setMic(session,id)
-    if (trial) {
-      const track = await microphone(id)
-      stopTrial()
-      if (!$('settings').open) return track.stop()
-      trial = track
-      showMeter()
-    }
-    remember('input',id)
-  } catch { e.target.value = prefs.input; micError() }
-}
-async function output(id) {
-  if (!$('voice').setSinkId) return
-  try {
-    await Promise.all(screens.map(el=>el.setSinkId(id)))
-    remember('output',id)
-  } catch {
-    await Promise.allSettled(screens.map(el=>el.setSinkId('')))
-    remember('output','')
-    $('output').value = ''
-    notify('Выбранный выход недоступен. Звук идёт через системное устройство.')
-  }
-}
-$('output').onchange = e=>output(e.target.value)
-$('quality').value = prefs.quality
-$('quality').onchange = e=>{
-  remember('quality',e.target.value)
-  session?.call.setQuality(prefs.quality)
-}
-for (const [name,player] of [['gainVoice',$('voice')],['gainMovie',$('screen')]]) {
-  const range = $(name)
-  range.value = prefs[name]
-  range.oninput = () => {
-    player.volume = Number(range.value)/100
-    range.nextElementSibling.textContent = range.value+'%'
-    remember(name,range.value)
-  }
-  range.oninput()
-}
-$('micPrivacy').onclick = ()=>mac.openPrivacy('microphone')
-$('screenPrivacy').onclick = ()=>mac.openPrivacy('screen')
-all('[data-settings]',b=>b.onclick=()=>{
-  $('settings').showModal()
-  showMeter()
+function settings(tab='audio') {
+  if (!$('settings').open) $('settings').showModal()
+  all('[data-tab]',b=>{
+    const active=b.dataset.tab===tab
+    $(b.dataset.tab+'Tab').hidden=!active
+    b.classList.toggle('pushed',active)
+  })
+  stopTests()
   listDevices()
-})
-$('settings').onclose = stopTrial
-all('[data-close]',b=>b.onclick=()=>b.closest('dialog').close())
-all('dialog',d=>d.onclick=e=>{
-  if (e.target !== d) return
-  const rect = d.getBoundingClientRect()
-  if (e.clientX<rect.left || e.clientX>rect.right || e.clientY<rect.top || e.clientY>rect.bottom) d.close()
-})
-
-function sendState() {
-  const s = session
-  if (s) s.call?.send({type:'state', mic:!!s.mic?.enabled, sharing:!!s.share, sound:!!s.share?.sound})
 }
-function updateRoom() {
-  const s = session
-  if (!s) return
-  const watching = s.remote.sharing
-  const active = watching || !!s.share
-  $('waiting').hidden = $('scene').hidden = active
-  $('expand').hidden = $('screen').hidden = $('badge').hidden = !active
-  $('invitation').hidden = !s.linkReady || s.paired
-  $('share').disabled = s.busy || (!s.share && (!s.connected || watching || !devices?.getDisplayMedia))
-  $('share').classList.toggle('active',!!s.share)
-  icon($('share').firstElementChild,s.share?'stop':'screen')
-  $('share').lastElementChild.textContent = s.share?'Остановить показ':'Показать экран'
-  $('connection').classList.toggle('live',s.connected)
-  $('connection').lastElementChild.textContent = s.connected ?
-    (s.remote.mic?'На связи':'Друг без микрофона') : s.paired?'Соединяем…':'Ожидание'
-  $('status').textContent = s.connected ? 'Вы на связи' : s.paired ? 'Соединяем вас…' : s.linkReady ? 'Пригласите друга' : 'Готовим звонок…'
-  $('hint').textContent = s.connected ? 'Откройте видео и нажмите «Показать экран».' : s.paired ? 'Проверяем соединение.' : s.linkReady ? 'Отправьте ссылку другу. По ней сможет войти только один человек.' : ''
-  $('badge').textContent = (watching?'Экран друга':'Вы показываете экран')+
-    ((watching?s.remote.sound:s.share?.sound)?'':' · без звука видео')
-  if (watching && $('picker').open) $('picker').close()
-  if (!active && $('room').classList.contains('cinema')) fullscreen(false)
-}
-function play(el) {
-  el.play().catch(e=>{ if (e.name === 'NotAllowedError') $('listen').hidden = false })
-}
-$('listen').onclick = ()=>{
-  $('listen').hidden = true
-  for (const el of screens) if (el.srcObject) play(el)
-}
-function showMovie() {
-  const s = session
-  const el = $('screen')
-  const tracks = s.remote.sharing ? [s.tracks.video,s.tracks.sound].filter(Boolean) : s.share ? [s.share.video] : []
-  el.muted = !s.remote.sharing
-  el.srcObject = tracks.length ? new MediaStream(tracks) : null
-  if (tracks.length) play(el)
-  requestAnimationFrame(wake)
-}
-function track(kind, media) {
-  session.tracks[kind] = media
-  if (kind === 'voice') {
-    $('voice').srcObject = new MediaStream([media])
-    play($('voice'))
-  } else if (session.remote.sharing) showMovie()
-}
-function message(data) {
-  const s = session
-  if (!s) return
-  if (data.type === 'bye') return leave('Друг завершил звонок.')
-  if (data.type !== 'state') return
-  // In case both select at once, the initiator keeps the screen.
-  if (data.sharing && s.share && s.host) return
-  const before = s.remote.sharing
-  s.remote = {sharing:data.sharing===true, sound:data.sound===true, mic:data.mic===true}
-  if (s.remote.sharing && !s.host && s.share) stopSharing()
-  if (before !== s.remote.sharing) showMovie()
-  updateRoom()
-}
-function stats({rtt,width,height,fps,bitrate,loss}) {
-  const {share,remote} = session
-  const values = [rtt+' мс']
-  if ((share || remote.sharing) && width) {
-    values.push(width+' × '+height, fps+' кадр/с',bitrate+' кбит/с','потери '+loss+'%')
-    $('badge').textContent = $('badge').textContent.split('  •  ')[0]+'  •  '+height+'p'
-  }
-  $('stats').hidden = false
-  $('stats').textContent = values.join(' · ')
-}
-function state(s,value) {
-  if (session !== s) return
-  if (value === 'connected') {
-    clearTimeout(s.timeout)
-    s.connected = true
-    s.paired = true
-    sendState()
-    updateRoom()
-    // The WebRTC control channel now owns the call. Retire the mailbox.
-    s.box.close(false)
-    if (s.host) setTimeout(()=>s.box.erase(),3000)
-  } else if (value === 'disconnected') {
-    s.connected = false
-    updateRoom()
-    clearTimeout(s.timeout)
-    s.timeout = setTimeout(()=>leave('Связь прервалась. Создайте новый звонок.'),18000)
-  } else if (value === 'failed' || value === 'closed') {
-    leave(s.connected?'Звонок завершён.':'Соединение прервалось. Проверьте сеть и перезвоните.')
-  }
-}
-async function start(key) {
-  if (session) return
-  if (!window.RTCPeerConnection || !crypto.subtle) return notify('Для звонка нужен современный браузер с WebRTC и HTTPS.')
-  const s = session = {host:!key, remote:{},tracks:{}, paired:!!key, connected:false}
-  s.key = key || newKey()
-  $('toast').hidden = true
-  $('lobby').hidden = true
-  $('room').hidden = false
-  $('address').value = invite(s.key)
-  updateRoom()
-  s.box = new Mailbox(s.key,s.host, msg=>s.call.receive(msg),async iceServers=>{
-    if (session !== s) return
-    s.paired = true
-    updateRoom()
-    s.timeout = setTimeout(()=>leave('Не удалось связаться с другом. Попробуйте другую сеть.'),45000)
-    if (iceServers?.length) s.call.pc.setConfiguration({...s.call.pc.getConfiguration(),iceServers})
-    await s.call.start()
-  },reason=>{if (session === s && !s.connected) leave(reason)})
+all('[data-tab]',b=>b.onclick=()=>settings(b.dataset.tab))
+all('[data-settings]',b=>b.onclick=()=>settings())
+$('settings').onclose=stopTests
+$('connection').onclick=$('filmQuality').onclick=()=>settings('visual')
+async function checkDevice(video) {
+  const existing=video?trialCam:trialMic
+  if (existing) { stopTests(); return }
+  const button=$(video?'testCam':'testMic')
+  button.disabled=true
   try {
-    s.call = new Call({host:s.host,signal:msg=>s.box.send(msg),onTrack:track,
-      onState:value=>state(s,value), onMessage:message,onStats:stats})
-    if (!silent) {
-      try { await setMic(s,prefs.input) }
-      catch {
-        if (session !== s) return
-        silent = true
-        micError()
-        updateMic()
+    const track=await acquire(video)
+    if (!$('settings').open||$(video?'visualTab':'audioTab').hidden) return track.stop()
+    if (video) trialCam=track
+    else trialMic=track
+    settingsPreview()
+    listDevices()
+  } catch {permission(video?'camera':'microphone')}
+  finally {button.disabled=false}
+}
+$('testMic').onclick=()=>checkDevice(false)
+$('testCam').onclick=()=>checkDevice(true)
+
+async function acquire(video,id=prefs[video?'camera':'input']) {
+  const request=value=>video?camera(value):microphone(value,prefs)
+  try {return await request(id)}
+  catch(e) {
+    if (id && ['OverconstrainedError','NotFoundError'].includes(e.name)) {
+      const replacement=await request('')
+      save(video?'camera':'input','')
+      notify('Устройство отключено. Используется системное.')
+      return replacement
+    }
+    throw e
+  }
+}
+const sequence={camera:0,voice:0}
+async function setSource(video) {
+  const s=session
+  const kind=video?'camera':'voice'
+  const version=++sequence[kind]
+  const stale=()=>s!==session || version!==sequence[kind]
+  let track
+  try { track=await acquire(video) }
+  catch(e) { if (!stale()) throw e; return }
+  // An old permission prompt or device switch must never turn video back on.
+  if (stale()) return track.stop()
+  if (!video) track.enabled=!quiet()
+  try {
+    if (s) await s.conf.setTrack(kind,track)
+  } catch (e) {track.stop();throw e}
+  if (stale()) return track.stop()
+  if (video) {stop(cam);cam=track}
+  else {stop(mic);mic=track}
+  track.onended=()=>{
+    if ((video?cam:mic)!==track) return
+    session?.conf.setTrack(kind,null).catch(()=>{})
+    if (video) cam=null
+    else {mic=null;muted=true}
+    displayButtons()
+    permission(video?'camera':'microphone')
+  }
+  displayButtons()
+  if ($('settings').open) settingsPreview()
+}
+async function changeDevice(video,id) {
+  const key=video?'camera':'input'
+  const previous=prefs[key]
+  save(key,id)
+  try {
+    if (video?cam:mic) await setSource(video)
+    else if (video?trialCam:trialMic) { stopTests();await checkDevice(video) }
+  } catch {
+    save(key,previous)
+    $(key).value=previous
+    permission(video?'camera':'microphone')
+  }
+}
+$('input').onchange=e=>changeDevice(false,e.target.value)
+$('camera').onchange=e=>changeDevice(true,e.target.value)
+for(const name of ['noise','autoGain','ptt']) {
+  $(name).checked=prefs[name]
+  $(name).onchange=()=>{
+    save(name,$(name).checked)
+    if (name==='ptt') {holding=false; muted=!prefs.ptt; syncMic()}
+    else changeDevice(false,prefs.input)
+  }
+}
+async function syncMic() {
+  const s=session
+  displayButtons()
+  if (!s) return
+  try {
+    if (mic) mic.enabled=!quiet()
+    await s.conf.setMuted(quiet())
+    if (s===session&&!quiet()&&!mic&&!micBusy) {
+      micBusy=true
+      displayButtons()
+      await setSource(false)
+      if (s===session && mic) {
+        mic.enabled=!quiet()
+        await s.conf.setMuted(quiet())
       }
     }
-    if (session !== s) return
-    if (prefs.output) await output(prefs.output)
-    await s.call.setQuality(prefs.quality)
-    await s.box.open()
-    if (session !== s) return
-    s.linkReady = s.host
-    updateRoom()
-  } catch (e) {
-    if (session === s) leave(e.message?.match(/[а-я]/i) ? e.message : 'Нет связи с сервером. Проверьте интернет и повторите попытку.')
+  } catch {
+    if (session===s) {muted=true;permission('microphone')}
+  } finally {micBusy=false;displayButtons()}
+}
+function toggleMic() {
+  if (micBusy) return
+  if (prefs.ptt) {
+    notify('Для разговора удерживайте пробел. Изменить режим можно в настройках звука.')
+    return
+  } else muted=!muted
+  syncMic()
+}
+async function toggleCamera() {
+  if (camBusy) return
+  camBusy=true
+  displayButtons()
+  try {
+    if (cam) {
+      sequence.camera++
+      stop(cam)
+      cam=null
+      await session?.conf.setTrack('camera',null)
+    } else await setSource(true)
+  } catch {permission('camera')}
+  finally {camBusy=false;displayButtons()}
+}
+all('[data-mic]',b=>b.onclick=toggleMic)
+all('[data-camera]',b=>b.onclick=toggleCamera)
+
+function setQualityUI() {
+  for (const id of ['quality','shareQuality']) $(id).value=prefs.quality
+  $('filmQuality').lastElementChild.textContent=prefs.quality==='auto'?'Авто':$('quality').selectedOptions[0].text
+}
+for(const id of ['quality','shareQuality']) {
+  for (const [value,name] of qualities) $(id).add(new Option(name,value))
+  $(id).onchange=async e=>{
+    const mode=e.target.value
+    const s=session
+    const before=prefs.quality
+    try {
+      if (s?.share) await applyQuality(s.share.video,mode)
+      if (s) await s.conf.setQuality(mode)
+      save('quality',mode)
+    } catch {
+      if (s?.share) await applyQuality(s.share.video,before).catch(()=>{})
+      notify('Не удалось изменить качество показа.')
+    }
+    setQualityUI()
   }
 }
-function leave(reason) {
-  const s = session
-  if (!s) return
-  session = null
-  clearTimeout(s.timeout)
-  s.call?.send({type:'bye'})
-  s.box.close()
-  s.call?.close()
-  s.mic?.stop()
-  s.share?.stop()
-  screens.forEach(el=>{el.srcObject=null})
-  all('dialog[open]',d=>d.close())
-  if ($('room').classList.contains('cinema')) fullscreen(false)
-  $('room').hidden = $('listen').hidden = $('stats').hidden = true
-  $('lobby').hidden = false
-  $('address').value = ''
-  enter()
-  if (reason) notify(reason)
-}
-$('hangup').onclick = ()=>leave()
-window.addEventListener('pagehide',()=>leave())
+setQualityUI()
 
+function shareButton() {
+  const s=session
+  if (!s) return
+  const watching=s.stage.sharing&&!s.stage.sharing.local
+  $('share').disabled=!!s.busy||(!s.share&&(!s.ready||!!watching||!devices?.getDisplayMedia))
+  $('share').classList.toggle('blue',!!s.share)
+  icon($('share').firstElementChild,s.share?'stop':'screen')
+  $('share').lastElementChild.textContent=s.share?'Остановить':'Показ экрана'
+  $('share').title=s.share?'Остановить показ (S)':watching?'Уже идёт демонстрация':'Показать экран (S)'
+  if (watching && $('picker').open) $('picker').close()
+}
 async function stopSharing() {
-  const s = session
+  const s=session
   if (!s?.share) return
-  const source = s.share
-  s.share = null
-  source.stop()
-  sendState()
-  showMovie()
-  updateRoom()
-  await Promise.allSettled([s.call.setTrack('video',null),s.call.setTrack('sound',null)])
+  const media=s.share
+  s.share=null
+  s.busy=true
+  media.stop()
+  shareButton()
+  await Promise.allSettled([s.conf.setTrack('video',null),s.conf.setTrack('sound',null)])
+  s.busy=false
+  shareButton()
 }
 async function publish(id,pid) {
-  const s = session
-  if (!s?.connected || s.remote.sharing || s.busy) return
-  s.busy = true
-  updateRoom()
+  const s=session
+  if (!s?.ready || s.stage.sharing || s.busy) return
+  s.busy=true
+  shareButton()
   let media
   try {
-    media = await capture({id,pid,quality:prefs.quality,warn:notify,ended:()=>{
-      if (session === s && media && media === s.share) stopSharing()
+    media=await capture({id,pid,quality:prefs.quality,warn:notify,ended:()=>{
+      if (session===s&&media&&media===s.share) stopSharing()
     }})
-    if (session !== s || s.remote.sharing) return media.stop()
-    s.share = media
-    await Promise.all([s.call.setTrack('video',media.video),s.call.setTrack('sound',media.sound||null)])
-    if (session === s && s.share === media) {
-      showMovie()
-      sendState()
-    }
+    if (session!==s || s.stage.sharing) return media.stop()
+    s.share=media
+    await s.conf.setQuality(prefs.quality)
+    await s.conf.setTrack('video',media.video)
+    if (s.share===media && media.sound) await s.conf.setTrack('sound',media.sound)
   } catch (e) {
-    if (session !== s) return
+    if (session!==s) return
     if (media) await stopSharing()
-    if (mac || e.name !== 'NotAllowedError') notify(/[а-я]/i.test(e.message) ? e.message : 'Не удалось начать показ. Проверьте разрешение на запись экрана.')
-  } finally {
-    if (session === s) { s.busy = false; updateRoom() }
-  }
+    if (mac || e.name!=='NotAllowedError') notify(/[а-я]/i.test(e.message)?e.message:'Не удалось начать показ. Проверьте разрешение на запись экрана.')
+  } finally {s.busy=false;shareButton()}
 }
 function sourceHint() {
-  if ($('sourceAudio').length === 1) {
-    $('audioHelp').textContent = 'Приложения со звуком не найдены. Проверьте доступ к записи экрана и звука в macOS, затем обновите список.'
+  $('audioHelp').textContent=$('sourceAudio').value ?
+    'Будут слышны все окна и вкладки выбранного приложения. Голоса из Echo WSJ исключены.' :
+    'Для звука выберите плеер или браузер. Без выбора передаётся только изображение.'
+  if ($('sourceAudio').length===1) $('audioHelp').textContent='Нет источников звука. Проверьте доступ к записи экрана и звука в macOS, затем обновите список.'
+}
+$('sourceAudio').onchange=sourceHint
+async function picker() {
+  const s=session
+  const list=$('sources')
+  const audio=$('sourceAudio')
+  const dialog=$('picker')
+  if (!dialog.open) dialog.showModal()
+  $('refreshRow').hidden=list.hidden=$('appAudio').hidden=!mac
+  $('publish').disabled=!!mac
+  $('screenPrivacy').hidden=true
+  if (!mac) {
+    $('audioHelp').textContent='Для показа со звуком выберите вкладку с видео и включите её звук в следующем окне. При показе всего экрана передаётся только изображение.'
+    $('publish').onclick=()=>{ dialog.close();publish() }
     return
   }
-  $('audioHelp').textContent = $('sourceAudio').value ?
-    'Будут слышны все окна и вкладки выбранного приложения. Голос друга в показ не попадёт.' :
-    'Передаётся только изображение. Чтобы друг слышал видео, выберите плеер или браузер.'
-}
-$('sourceAudio').onchange = sourceHint
-async function picker() {
-  const s = session
-  const list = $('sources')
-  const audio = $('sourceAudio')
-  const dialog = $('picker')
-  if (!dialog.open) dialog.showModal()
-  $('refresh').disabled = true
-  $('publish').disabled = true
-  $('screenPrivacy').hidden = true
-  $('appAudio').hidden = true
-  $('audioHelp').textContent = ''
-  const loading = document.createElement('p')
-  loading.textContent = 'Загружаем окна и экраны…'
+  $('refresh').disabled=true
+  $('audioHelp').textContent=''
+  const loading=document.createElement('p')
+  loading.textContent='Загружаем окна и экраны…'
   list.replaceChildren(loading)
   try {
-    const {screens,windows,apps} = await mac.sources()
-    if (session !== s || !dialog.open) return
+    const {screens,windows,apps}=await mac.sources()
+    if (session!==s || !dialog.open) return
     if (!screens.length && !windows.length) throw Error()
     list.replaceChildren()
-    $('appAudio').hidden = false
     audio.replaceChildren(new Option('Без звука видео',''))
-    for (const app of apps) audio.add(new Option(app.name, app.pid))
+    for (const app of apps) audio.add(new Option(app.name,app.pid))
     for (const item of [...windows,...screens]) {
-      const button = document.createElement('button')
-      const img = document.createElement('img')
-      img.src = item.thumbnail
-      img.alt = ''
+      const button=document.createElement('button')
+      const img=document.createElement('img')
+      img.src=item.thumbnail
+      img.alt=''
       button.append(img,item.name)
-      button.title = item.name
-      button.onclick = ()=>{
+      button.title=item.name
+      button.onclick=()=>{
         list.querySelector('.selected')?.classList.remove('selected')
         button.classList.add('selected')
-        audio.value = item.pid || ''
+        audio.value=item.pid||''
         sourceHint()
-        $('publish').disabled = false
-        $('publish').onclick = ()=>{
-          dialog.close()
-          publish(item.id,Number(audio.value))
-        }
+        $('publish').disabled=false
+        $('publish').onclick=()=>{dialog.close();publish(item.id,Number(audio.value))}
       }
       list.append(button)
     }
     sourceHint()
   } catch {
-    loading.textContent = 'Разрешите Echo WSJ запись экрана и звука в настройках macOS и перезапустите приложение.'
-    $('screenPrivacy').hidden = false
-  } finally { $('refresh').disabled = false }
+    loading.textContent='Разрешите Echo WSJ запись экрана и звука в настройках macOS и перезапустите приложение.'
+    $('screenPrivacy').hidden=false
+  } finally { $('refresh').disabled=false }
 }
-$('refresh').onclick = picker
-$('picker').onclose = ()=>$('sources').replaceChildren()
-$('share').onclick = ()=>{
-  if (!session) return
-  if (session.share) stopSharing()
-  else if (mac) picker()
-  else publish()
-}
+$('refresh').onclick=picker
+$('picker').onclose=()=>$('sources').replaceChildren()
+$('share').onclick=()=>session?.share?stopSharing():picker()
 
-function wake() {
-  $('stage').classList.remove('idle')
-  clearTimeout(idleTimer)
-  if (!$('screen').hidden) idleTimer = setTimeout(()=>$('stage').classList.add('idle'),2600)
+function connection(state,quality) {
+  const active=state==='connected'
+  const node=$('connection')
+  node.classList.toggle('live',active)
+  node.lastElementChild.textContent=active
+    ? (['poor','lost'].includes(quality)?'Слабая связь':'На связи')
+    : state==='reconnecting'?'Восстанавливаем связь…':'Подключение…'
 }
-document.addEventListener('pointermove',wake)
-document.addEventListener('pointerdown',wake)
-async function fullscreen(value) {
-  const room = $('room')
-  const active = value ?? !room.classList.contains('cinema')
-  room.classList.toggle('cinema',active)
-  $('expand').title = active ? 'Свернуть (Esc)' : 'На весь экран (F)'
-  wake()
+function stats({rtt,width,height,fps,bitrate,loss}) {
+  if (!session?.stage.sharing) return
+  const values=[rtt+' мс']
+  if (width) values.push(width+' × '+height,fps+' кадр/с',bitrate+' кбит/с','потери '+loss+'%')
+  $('stats').hidden=false
+  $('stats').textContent=values.join(' · ')
+  $('resolution').textContent=height?height+'p · '+fps+' fps':''
+}
+async function refresh(s) {
+  if (session!==s || s.refreshing) return
+  s.refreshing=true
   try {
-    if (mac) await mac.setFullScreen(active)
-    else if (active) await document.documentElement.requestFullscreen()
-    else if (document.fullscreenElement) await document.exitFullscreen()
-  } catch { /* cinema layout works without OS fullscreen */ }
+    const reply=await s.group.request('refresh')
+    if (session!==s) return
+    s.group.locked=reply.locked
+    s.stage.lock()
+  } catch(e) {
+    if (session!==s) return
+    if (e.code==='forbidden'||e.code==='expired') leave(e.message)
+    else notify('Временная ошибка сети. Проверяем соединение.')
+  } finally {s.refreshing=false}
 }
-$('expand').onclick = $('screen').ondblclick = ()=>fullscreen()
-document.onfullscreenchange = ()=>{
-  if (!document.fullscreenElement && !mac) $('room').classList.remove('cinema')
+function endReason(reason) {
+  switch(reason) {
+    case 'ROOM_CLOSED':case 'ROOM_DELETED':return 'Организатор завершил звонок.'
+    case 'PARTICIPANT_REMOVED':return 'Организатор исключил вас из звонка.'
+    default:return 'Связь прервалась. Попробуйте войти снова.'
+  }
 }
-document.onkeydown = e=>{
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !session || document.querySelector('dialog[open]')) return
-  if (e.code === 'KeyM') toggleMic()
-  if (e.code === 'KeyF' && !$('screen').hidden) fullscreen()
-  if (e.key === 'Escape' && $('room').classList.contains('cinema')) fullscreen(false)
+async function start(key) {
+  if (session || camBusy) return
+  sequence.camera++
+  if (!window.RTCPeerConnection || !crypto.subtle) return notify('Для звонка нужен современный браузер с WebRTC и HTTPS.')
+  const name=$('name').value.trim()
+  save('name',name)
+  const group=new Group(key)
+  const s=session={group,ready:false,closed:false}
+  s.conf=new Conference({
+    onPeople:people=>{
+      if (session!==s) return
+      s.stage.update(people)
+      shareButton()
+      if (s.ready) connection('connected',people.find(p=>p.local)?.quality)
+    },
+    onMessage:(msg,id)=>{ if (session===s) s.stage.message(msg,id) },
+    onState:(state,reason)=>{
+      if (session!==s) return
+      if (state==='closed') {
+        if (s.started) leave(s.ending?'Звонок завершён.':endReason(reason),!!s.ending)
+        return
+      }
+      s.ready=state==='connected'
+      if (s.ready) s.started=true
+      connection(state)
+      shareButton()
+    },
+    onError:notify,onStats:stats,
+  })
+  $('toast').hidden=true
+  $('start').disabled=true
+  $('start').lastElementChild.textContent='Подключение…'
+  try {
+    const info=await group.open(name||'Гость',prefs.avatar)
+    if (s!==session) { group.request('leave').catch(()=>{});return }
+    s.stage=new Stage(group,s.conf,()=>{
+      stopSharing()
+      notify('Другой участник уже начал показ.')
+    })
+    $('address').value=invite(group.key)
+    $('lobby').hidden=true
+    $('room').hidden=false
+    $('time').textContent='00:00'
+    connection('connecting')
+    shareButton()
+    mac?.inCall(true)
+    displayButtons()
+    if (!quiet()) {
+      try { await setSource(false) }
+      catch {if (session===s) {muted=true;permission('microphone')}}
+    }
+    if (session!==s) return
+    displayButtons()
+    await s.conf.setMuted(quiet())
+    if (cam) await s.conf.setTrack('camera',cam)
+    await s.conf.setQuality(prefs.quality)
+    if (prefs.output) await output(prefs.output)
+    await s.conf.connect(info)
+    if (session!==s) return
+    const since=Date.now()
+    s.timer=setInterval(()=>{
+      const seconds=Math.floor((Date.now()-since)/1000)
+      $('time').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+    },1000)
+    s.heartbeat=setInterval(()=>refresh(s),45000)
+  } catch(e) {
+    if (session===s) leave(clean(e))
+  } finally { $('start').disabled=false }
+}
+function leave(reason,ended=false) {
+  const s=session
+  if (!s) return
+  session=null
+  clearInterval(s.timer)
+  clearInterval(s.heartbeat)
+  mac?.inCall(false)
+  s.conf.close()
+  if (s.group.me&&!ended) s.group.request('leave').catch(()=>{})
+  s.share?.stop()
+  sequence.camera++
+  sequence.voice++
+  stop(mic)
+  stop(cam)
+  mic=cam=null
+  holding=false
+  s.stage?.destroy()
+  stopTests()
+  all('dialog[open]',d=>d.close())
+  $('room').hidden=true
+  $('lobby').hidden=false
+  $('start').disabled=false
+  $('address').value=''
+  enter(reason&&!s.group.creating&&!s.started?s.group.key:undefined)
+  displayButtons()
+  if (reason) notify(reason)
+}
+$('hangup').onclick=()=>{
+  const s=session
+  if (!s) return
+  if (s.group.host&&s.stage?.people.length>1) {
+    ask('Завершить звонок?','Завершить для всех',async()=>{
+      try {
+        s.ending=true
+        await s.group.request('end')
+        if (session===s) leave('Звонок завершён.',true)
+      } catch(e) { if (session===s) notify(e.message) }
+    },'Выйти только мне',()=>leave())
+  } else {
+    if (s.group.host&&s.stage?.people.length===1) s.group.request('end').catch(()=>{})
+    leave(undefined,s.group.host&&s.stage?.people.length===1)
+  }
+}
+function releaseTalk() {
+  if (!holding) return
+  holding=false
+  syncMic()
+}
+window.onblur=releaseTalk
+window.addEventListener('pagehide',()=>{
+  leave()
+  sequence.camera++
+  stop(cam);cam=null
+  stopTests()
+  displayButtons()
+})
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden && session?.ready) refresh(session)
+})
+document.onkeyup=e=>{if(e.code==='Space')releaseTalk()}
+document.onkeydown=e=>{
+  if (e.metaKey||e.altKey||e.ctrlKey||!session?.ready||document.querySelector('dialog[open]')) return
+  const stage=session.stage
+  if (e.code==='Escape') {
+    if (!$('stickers').hidden) $('stickers').hidden=true
+    else if (stage.cinema) stage.fullscreen(false)
+    else stage.tab(null)
+    return
+  }
+  if (['TEXTAREA','INPUT','SELECT'].includes(e.target.tagName)||e.isComposing) return
+  if (e.code==='Space'&&prefs.ptt) {
+    e.preventDefault()
+    if (!e.repeat) {holding=true;muted=false;syncMic()}
+    return
+  }
+  if (e.repeat) return
+  switch(e.code) {
+    case 'KeyM':toggleMic();break
+    case 'KeyV':toggleCamera();break
+    case 'KeyS':$('share').click();break
+    case 'KeyD':$('deafen').click();break
+    case 'KeyF':stage.fullscreen();break
+    case 'KeyT':e.preventDefault();$('chat').click();break
+  }
 }
